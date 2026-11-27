@@ -363,7 +363,7 @@ describe("questionTargets", () => {
   });
 
   it("leaves out a waiting pane of a PC that is not connected", () => {
-    const shown = machines((machine) => ({ ...machine, state: "disconnected" }) as Machine);
+    const shown = machines((machine) => ({ ...machine, state: "reconnecting" }) as Machine);
     expect(inboxOrder(shown, activity).length).toBeGreaterThan(0);
     expect(questionTargets(inboxOrder(shown, activity), activity)).toEqual([]);
   });

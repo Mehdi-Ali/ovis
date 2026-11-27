@@ -38,6 +38,13 @@ describe("agent roster", () => {
     }
   });
 
+  it("leaves out the agents of a disconnected or failed PC and keeps a reconnecting PC's", () => {
+    const machines = [machine("local", "connected", [["a", "idle"]]), machine("gone", "disconnected", [["b", "idle"]]), machine("broken", "error", [["c", "idle"]]), machine("back", "reconnecting", [["d", "idle"]])];
+    const split = agentRoster(machines, { byActivity: false, seqs: () => new Map(), pinned: [sidebarPinKey("gone", "b")] });
+    expect(split.pinned).toEqual([]);
+    expect(split.rest.map(({ machine, entry }) => `${machine.id}/${entry.pane.pane_id}`)).toEqual(["local/a", "back/d"]);
+  });
+
   it("keeps rows that name each other as parents, and a row naming itself, in their own order", () => {
     const panes: [string, AgentStatus, string?][] = [["x", "idle", "y"], ["y", "idle", "x"], ["z", "idle", "z"]];
     const split = agentRoster([machine("local", "connected", panes)], { byActivity: false, seqs: () => new Map(), pinned: [] });
@@ -57,7 +64,7 @@ describe("agent roster", () => {
         machine("local", "connected", [["a", "idle"], ["w1", "working", undefined, background], ["h", "working", "w1"], ["b", "working"], ["w2", "done", undefined, { role: " Background " }]]),
         machine("away", "disconnected", [["w3", "idle", undefined, background], ["c", "idle", undefined, { role: "lead" }]]),
       ];
-      expect(parts(machines)).toEqual({ people: ["local/a", "local/b", "away/c"], background: ["local/w1", "local/h", "local/w2", "away/w3"] });
+      expect(parts(machines)).toEqual({ people: ["local/a", "local/b"], background: ["local/w1", "local/h", "local/w2"] });
     });
 
     it("keeps a blocked background agent with the people's rows, so its question is never folded away", () => {
@@ -91,7 +98,7 @@ describe("agent roster", () => {
         seqs: (id) => new Map(Object.entries(seqs[id] ?? {})),
       }).map(({ group, rows }) => [group, rows.map(key)]);
 
-    it("lists needs-you, working, done, then idle, each PC's longest wait first; BG works, unknown and an away PC rest", () => {
+    it("lists needs-you, working, done, then idle, each PC's longest wait first; BG works and unknown rest, an away PC's are left out", () => {
       const machines = [
         machine("local", "connected", [["a", "blocked"], ["b", "working"], ["c", "blocked"], ["d", "done"], ["e", "idle"], ["f", "waiting" as AgentStatus], ["g", "mystery" as AgentStatus]]),
         machine("remote", "connected", [["h", "blocked"]]),
@@ -102,7 +109,7 @@ describe("agent roster", () => {
         ["blocked", ["local/c", "local/a", "remote/h"]],
         ["working", ["local/b", "local/f"]],
         ["done", ["local/d"]],
-        ["idle", ["local/e", "local/g", "away/i"]],
+        ["idle", ["local/e", "local/g"]],
       ]);
       expect(grouped(machines, "recent", seqs)[0]).toEqual(["blocked", ["local/a", "local/c", "remote/h"]]);
     });
