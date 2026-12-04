@@ -922,7 +922,7 @@ export function App() {
     <InboxList ref={inbox.list} machines={sidebarMachines} activity={activity} watching={auth?.role === "watch"} wide={column} filter={inbox.filter} onFilter={inbox.setFilter} workspaces={inbox.workspaces} onWorkspace={inbox.toggleWorkspace} onPruneWorkspaces={inbox.pruneWorkspaces} query={inbox.query} onQuery={inbox.setQuery} scroll={inbox.scroll} focus={{ ...inbox.focus, row: returnTo }}
       current={column && !inbox.shown && selectedPaneId !== null ? sidebarPinKey(selectedMachineId, selectedPaneId) : null}
       onOpen={openThread}
-      onNew={openNewOn} questionReads={inbox.questionReads} summaryReads={inbox.summaryReads}
+      onNew={openNewOn} onNewSession={(machineId, workspaceId) => actions.openNewTab({ machineId, workspaceId })} questionReads={inbox.questionReads} summaryReads={inbox.summaryReads}
       more={column ? undefined : { label: moreBase, expanded: more !== null && moreOnList, popup: isSheetWidth ? "dialog" : "menu", onPress: (anchor) => setMore((open) => (open ? null : { anchor })) }}
       note={column ? undefined : <HeaderNote note={listNote} />} connection={!column && listNote === null ? rosterConnection : null} failure={error === null ? null : { error, retry: load }} />
   );

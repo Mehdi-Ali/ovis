@@ -777,6 +777,7 @@ try {
         await withPage(browser, base, off, "/?app=inbox", block("New workspace from the list"), async (page) => {
           await rowCount(page, 6);
           await page.locator(".inbox-add").tap();
+          await page.locator('.row-sheet [data-item="new-workspace"]').tap();
           const dialog = page.getByRole("dialog").filter({ hasText: "New workspace" }).first();
           await dialog.waitFor();
           await page.goBack();

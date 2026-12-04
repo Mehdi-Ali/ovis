@@ -128,6 +128,7 @@ describe("InboxList", () => {
     searchToggleHidden?: boolean;
     more?: Parameters<typeof InboxList>[0]["more"]; note?: ReactNode;
     handle?: { current: InboxListHandle | null };
+    onNewSession?: (machineId: string, workspaceId: string) => void;
     workspaces?: ReadonlySet<string>; onWorkspace?: (key: string) => void; onPruneWorkspaces?: (machines: readonly Machine[]) => void;
     onFilter?: (filter: InboxFilter) => void; onQuery?: (query: string) => void;
     onOpen?: (machineId: string, paneId: string) => void; onNew?: (machineId: string) => void;
@@ -141,7 +142,7 @@ describe("InboxList", () => {
   const view = (machines: Machine[], options: DrawOptions): ReactElement => <SettingsProvider><PanePressContext.Provider value={(machineId, paneId) => presses.push(`${machineId}/${paneId}`)}>
     <Stamping machines={machines} activity={options.activity ?? activity} />
     <InboxList ref={options.handle} machines={machines} activity={options.activity ?? activity} watching={options.watching ?? false} wide={options.wide ?? false} current={options.current ?? null}
-      filter={options.filter ?? "all"} onFilter={options.onFilter ?? (() => {})} workspaces={options.workspaces ?? new Set()} onWorkspace={options.onWorkspace ?? (() => {})} onPruneWorkspaces={options.onPruneWorkspaces} query={options.query ?? ""} onQuery={options.onQuery ?? (() => {})} scroll={scroll} focus={{ opening: options.opening ?? 1, taken, row: options.returnTo ?? null }}
+      filter={options.filter ?? "all"} onFilter={options.onFilter ?? (() => {})} workspaces={options.workspaces ?? new Set()} onWorkspace={options.onWorkspace ?? (() => {})} onPruneWorkspaces={options.onPruneWorkspaces} onNewSession={options.onNewSession ?? (() => {})} query={options.query ?? ""} onQuery={options.onQuery ?? (() => {})} scroll={scroll} focus={{ opening: options.opening ?? 1, taken, row: options.returnTo ?? null }}
       onOpen={options.onOpen ?? (() => {})} onNew={options.onNew ?? (() => {})} questionReads={questionReads} summaryReads={summaryReads} more={options.more} note={options.note} connection={options.connection ?? null} failure={options.failure ?? null} />
   </PanePressContext.Provider></SettingsProvider>;
   const draw = async (machines: Machine[], options: DrawOptions = {}) => {
@@ -586,30 +587,85 @@ describe("InboxList", () => {
     expect(lines()).toBe(0);
   });
 
-  it("offers New workspace on the one connected PC, and none to a watching device", async () => {
-    const asked: string[] = [];
-    const root = await draw(roster(), { onNew: (machineId) => asked.push(machineId) });
-    await act(async () => { byClass(root, "inbox-add")[0]!.props.onClick({ currentTarget: anchor }); });
-    expect(asked).toEqual(["local"]);
-    expect(menus(root).length).toBe(0);
-    await act(async () => { renderer?.unmount(); });
-    expect(byClass(await draw(roster(), { watching: true }), "inbox-add").length).toBe(0);
-  });
+  describe("Add menu", () => {
+    type Entry = { id: string; label: string; run(): void };
+    const add = (root: ReactTestInstance) => act(async () => { byClass(root, "inbox-add")[0]!.props.onClick({ currentTarget: anchor }); });
+    const open = () => menus(root_())[0]!;
+    let current: ReactTestInstance;
+    const root_ = (): ReactTestInstance => current;
+    const entries = (): Entry[] => open().props.items as Entry[];
+    const pick = (id: string) => act(async () => { entries().find((entry) => entry.id === id)!.run(); });
+    const ids_ = () => entries().map((entry) => `${entry.id}:${entry.label}`);
 
-  it("asks which PC first when two are connected, starts on the one picked, and closes the sheet when the choice goes", async () => {
-    const asked: string[] = [];
-    const root = await draw(twoPcs(), { onNew: (machineId) => asked.push(machineId) });
-    await act(async () => { byClass(root, "inbox-add")[0]!.props.onClick({ currentTarget: anchor }); });
-    const [menu] = menus(root);
-    expect(menu!.props.items.map((entry: { id: string; label: string }) => `${entry.id}:${entry.label}`)).toEqual(["local:workstation", "laptop:Laptop"]);
-    expect(asked).toEqual([]);
-    await act(async () => { menu!.props.items[1].run(); });
-    expect(asked).toEqual(["laptop"]);
+    it("offers New session and New workspace behind one button, and none to a watching device", async () => {
+      current = await draw(roster());
+      expect(byClass(current, "inbox-add")[0]!.props["aria-label"]).toBe("Add");
+      await add(current);
+      expect(open().props.title).toBe("Add");
+      expect(ids_()).toEqual(["new-session:New session", "new-workspace:New workspace"]);
+      await act(async () => { renderer?.unmount(); });
+      expect(byClass(await draw(roster(), { watching: true }), "inbox-add").length).toBe(0);
+    });
 
-    await redraw({ machines: twoPcs("disconnected") });
-    expect(menus(root).length).toBe(0);
-    await redraw({ machines: twoPcs() });
-    expect(menus(root).length).toBe(0);
+    it("starts a workspace on the one connected PC straight from New workspace", async () => {
+      const asked: string[] = [];
+      current = await draw(roster(), { onNew: (machineId) => asked.push(machineId) });
+      await add(current);
+      expect(asked).toEqual([]);
+      await pick("new-workspace");
+      expect(asked).toEqual(["local"]);
+      expect(menus(current).length).toBe(0);
+    });
+
+    it("asks which PC after New workspace when two are connected, starts on the one picked, and closes the menu when the choice goes", async () => {
+      const asked: string[] = [];
+      current = await draw(twoPcs(), { onNew: (machineId) => asked.push(machineId) });
+      await add(current);
+      await pick("new-workspace");
+      expect(ids_()).toEqual(["local:workstation", "laptop:Laptop"]);
+      expect(asked).toEqual([]);
+      await pick("laptop");
+      expect(asked).toEqual(["laptop"]);
+
+      await add(current);
+      await pick("new-workspace");
+      expect(menus(current).length).toBe(1);
+      await redraw({ machines: twoPcs("disconnected") });
+      expect(menus(current).length).toBe(0);
+      await redraw({ machines: twoPcs() });
+      expect(menus(current).length).toBe(0);
+    });
+
+    it("lists the PC's workspaces after New session and starts a session in the one picked", async () => {
+      const asked: string[] = [];
+      current = await draw(roster(), { onNewSession: (machineId, workspaceId) => asked.push(`${machineId}/${workspaceId}`) });
+      await add(current);
+      await pick("new-session");
+      expect(open().props.title).toBe("New session");
+      expect(ids_()).toEqual(["w1C:checkout-api", "w1D:web-dashboard", "w1E:infra", "w1F:docs-site", "w1G:release"]);
+      expect(asked).toEqual([]);
+      await pick("w1E");
+      expect(asked).toEqual(["local/w1E"]);
+    });
+
+    it("asks which PC first after New session when two are connected, then lists that PC's workspaces", async () => {
+      const asked: string[] = [];
+      current = await draw(twoPcs(), { onNewSession: (machineId, workspaceId) => asked.push(`${machineId}/${workspaceId}`) });
+      await add(current);
+      await pick("new-session");
+      expect(ids_()).toEqual(["local:workstation", "laptop:Laptop"]);
+      await pick("laptop");
+      expect(open().props.items.map((entry: Entry) => entry.label)).toEqual(["checkout-api", "web-dashboard", "infra", "docs-site", "release"]);
+      await pick("w1C");
+      expect(asked).toEqual(["laptop/w1C"]);
+    });
+
+    it("leaves New session out when no connected PC has a workspace", async () => {
+      const bare = roster().map((machine) => ({ ...machine, snapshot: machine.snapshot && { ...machine.snapshot, workspaces: [], tabs: [], panes: [] } }));
+      current = await draw(bare);
+      await add(current);
+      expect(ids_()).toEqual(["new-workspace:New workspace"]);
+    });
   });
 
   it("counts a search once as it begins, New workspace only when one starts, and a row under its own PC", async () => {
@@ -627,6 +683,8 @@ describe("InboxList", () => {
       await redraw({ query: "" });
       told.length = 0;
       await act(async () => { byClass(root, "inbox-add")[0]!.props.onClick({ currentTarget: anchor }); });
+      expect(told).toEqual([]);
+      await act(async () => { menus(root)[0]!.props.items[1].run(); });
       expect(told).toEqual([]);
       await act(async () => { menus(root)[0]!.props.items[1].run(); });
       expect(told).toEqual(["new_workspace_by_button"]);

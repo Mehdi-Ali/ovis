@@ -58,6 +58,8 @@ export interface InboxListProps {
   current?: string | null;
   onOpen(machineId: string, paneId: string): void;
   onNew(machineId: string): void;
+  /** starts a session (a tab with an agent) in a workspace, by PC and workspace id */
+  onNewSession(machineId: string, workspaceId: string): void;
   questionReads: QuestionReads;
   summaryReads: SummaryReads;
   more?: InboxMore;
@@ -86,7 +88,7 @@ export function InboxAvatar({ mark }: { mark: string | null }) {
   );
 }
 
-export function InboxList({ ref, machines, activity, watching, wide, filter, onFilter, workspaces, onWorkspace, onPruneWorkspaces, query, onQuery, scroll, focus, current = null, onOpen, onNew, questionReads, summaryReads, more, note, connection = null, failure = null }: InboxListProps) {
+export function InboxList({ ref, machines, activity, watching, wide, filter, onFilter, workspaces, onWorkspace, onPruneWorkspaces, query, onQuery, scroll, focus, current = null, onOpen, onNew, onNewSession, questionReads, summaryReads, more, note, connection = null, failure = null }: InboxListProps) {
   const t = useT();
   const pressPane = useContext(PanePressContext);
   const root = useRef<HTMLElement>(null);
@@ -160,7 +162,10 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
     ((returnTo === null ? undefined : rowNodes.current.get(returnTo)) ?? root.current)?.focus({ preventScroll: true });
   }, [opening, taken]);
 
-  const [pcMenu, setPcMenu] = useState<HTMLElement | null>(null);
+  // the Add button's menus, one open at a time: Add's own, then the PC to start on, then the workspace for a session
+  const [addMenu, setAddMenu] = useState<HTMLElement | null>(null);
+  const [pcMenu, setPcMenu] = useState<{ anchor: HTMLElement; then: "workspace" | "session" } | null>(null);
+  const [sessionMenu, setSessionMenu] = useState<{ anchor: HTMLElement; machineId: string } | null>(null);
   const [filterMenu, setFilterMenu] = useState<HTMLElement | null>(null);
   const [searchAsked, setSearchAsked] = useState(false);
   const searchOpen = !wide || searchAsked || query !== "";
@@ -196,6 +201,12 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
   const connected = machines.filter((machine) => machine.state === "connected");
   const offerNew = !watching && connected.length > 0;
   useEffect(() => { if (connected.length < 2) setPcMenu(null); }, [connected.length]);
+  const sessionMachine = sessionMenu === null ? undefined : connected.find((machine) => machine.id === sessionMenu.machineId);
+  const sessionWorkspaces = sessionMachine?.snapshot?.workspaces ?? [];
+  const canStartSession = connected.some((machine) => (machine.snapshot?.workspaces.length ?? 0) > 0);
+  useEffect(() => { if (sessionMenu !== null && sessionWorkspaces.length === 0) setSessionMenu(null); }, [sessionMenu, sessionWorkspaces.length]);
+  const startWorkspace = (machineId: string): void => { tally(() => usageCounters.count("new_workspace_by_button")); onNew(machineId); };
+  const chooseSession = (anchor: HTMLElement, machineId: string): void => setSessionMenu({ anchor, machineId });
   const emptyWhy = inboxEmpty(machines, all.length, rows.length);
   const failed = failure !== null && all.length === 0 ? failure : null;
   const [retrying, setRetrying] = useState(false);
@@ -246,12 +257,9 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
     </div>
   );
   const newButton = offerNew && (
-    <button type="button" className="icon-button inbox-round inbox-add" aria-label={t("New workspace")} title={t("New workspace")}
-      aria-haspopup={connected.length > 1 ? popup : undefined} aria-expanded={connected.length > 1 ? pcMenu !== null : undefined}
-      onClick={(event) => {
-        if (connected.length === 1) { tally(() => usageCounters.count("new_workspace_by_button")); onNew(connected[0]!.id); }
-        else setPcMenu(pcMenu === null ? event.currentTarget : null);
-      }}>
+    <button type="button" className="icon-button inbox-round inbox-add" aria-label={t("Add")} title={t("Add")}
+      aria-haspopup={popup} aria-expanded={addMenu !== null}
+      onClick={(event) => setAddMenu(addMenu === null ? event.currentTarget : null)}>
       <Plus aria-hidden="true" />
     </button>
   );
@@ -361,8 +369,30 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
         {filterButton}
         {searchField}
       </div>}
-      {pcMenu !== null && !watching && connected.length > 1 && <RowMenu anchor={pcMenu} title={t("New workspace")} onClose={() => setPcMenu(null)}
-        items={connected.map((machine) => ({ id: machine.id, label: machine.name, icon: Monitor, run: () => { tally(() => usageCounters.count("new_workspace_by_button")); onNew(machine.id); } }))} />}
+      {addMenu !== null && offerNew && <RowMenu anchor={addMenu} title={t("Add")} onClose={() => setAddMenu(null)}
+        items={[
+          ...(canStartSession ? [{ id: "new-session", label: t("New session"), icon: Terminal, run: () => {
+            setAddMenu(null);
+            if (connected.length > 1) setPcMenu({ anchor: addMenu, then: "session" });
+            else chooseSession(addMenu, connected[0]!.id);
+          } }] : []),
+          { id: "new-workspace", label: t("New workspace"), icon: Plus, run: () => {
+            setAddMenu(null);
+            if (connected.length > 1) setPcMenu({ anchor: addMenu, then: "workspace" });
+            else startWorkspace(connected[0]!.id);
+          } },
+        ]} />}
+      {pcMenu !== null && offerNew && connected.length > 1 && <RowMenu anchor={pcMenu.anchor} title={pcMenu.then === "session" ? t("New session") : t("New workspace")} onClose={() => setPcMenu(null)}
+        items={connected.filter((machine) => pcMenu.then === "workspace" || (machine.snapshot?.workspaces.length ?? 0) > 0).map((machine) => ({ id: machine.id, label: machine.name, icon: Monitor, run: () => {
+          setPcMenu(null);
+          if (pcMenu.then === "session") chooseSession(pcMenu.anchor, machine.id);
+          else startWorkspace(machine.id);
+        } }))} />}
+      {sessionMenu !== null && offerNew && sessionMachine !== undefined && <RowMenu anchor={sessionMenu.anchor} title={t("New session")} subtitle={connected.length > 1 ? sessionMachine.name : undefined} onClose={() => setSessionMenu(null)}
+        items={sessionWorkspaces.map((workspace) => ({ id: workspace.workspace_id, label: workspace.label, icon: Folder, run: () => {
+          setSessionMenu(null);
+          onNewSession(sessionMachine.id, workspace.workspace_id);
+        } }))} />}
       {filterMenu !== null && <RowMenu anchor={filterMenu} title={t("Filter by state")} choice onClose={() => setFilterMenu(null)} items={filterItems} />}
     </section>
   );
