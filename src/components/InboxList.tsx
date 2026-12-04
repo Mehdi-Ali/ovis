@@ -23,6 +23,7 @@ import type { InboxListHandle } from "../lib/useInbox.ts";
 import { questionTargets, useInboxQuestions, type QuestionReads } from "../lib/useInboxQuestions.ts";
 import { summaryTargets, useInboxSummaries, type RowSummary, type SummaryReads } from "../lib/useInboxSummaries.ts";
 import { useMediaQuery } from "../lib/useMediaQuery.ts";
+import { AgentCacheMark } from "./AgentCacheMark.tsx";
 import { AgentMark } from "./AgentMark.tsx";
 import { agentRowTitle, blockedNote, stateAge } from "./AgentSidebar.tsx";
 import { RowMenu } from "./RowMenu.tsx";
@@ -171,7 +172,7 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
     const state = !online ? t("Offline") : failed ? t("Turn failed") : inboxStateWord(group, t);
     const line = inboxRowLine({ online, group, words: wordsOf(row), failed }, t);
     return {
-      key, machine, pane, online, status, group, title, place, line, failed, mark: paneMark(entry) ?? "", kind, state,
+      key, machine, pane, online, status, group, title, place, line, failed, cache: online ? pane.cache : undefined, mark: paneMark(entry) ?? "", kind, state,
       asks: online && inboxAsks(group), since: online ? inboxSinceAt(group, summary, group === "blocked" ? stateSince(stamps, machine.id, pane.pane_id, pane.terminal_id, "blocked") : null) : null,
     };
   });
@@ -326,8 +327,9 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
                         {!wide && at !== null && <time className="inbox-time" dateTime={at.toISOString()} title={at.toLocaleString(resolvedLanguage)}>{age}</time>}
                       </span>
                       <span className="inbox-session" dir="auto">{row.place}</span>
-                      {wide ? words : <span className="inbox-sub">{words}{stateMark(row.status, row.failed, row.state)}</span>}
+                      {wide ? words : <span className="inbox-sub">{words}<AgentCacheMark cache={row.cache} />{stateMark(row.status, row.failed, row.state)}</span>}
                     </span>
+                    {wide && <AgentCacheMark cache={row.cache} />}
                     {wide && stateMark(row.status, row.failed, row.state)}
                   </button>
                 </li>

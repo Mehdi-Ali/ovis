@@ -272,6 +272,20 @@ describe("InboxList", () => {
     expect([asking("w1D:p1"), asking("w1E:p1"), asking("w1C:p1"), asking("w1F:p1")]).toEqual([true, true, false, false]);
   });
 
+  it("draws the prompt cache estimate at a row's end, none on a row without one or on a PC that is away", async () => {
+    const cached = (pane: HerdrPane): HerdrPane => pane.pane_id === "w1C:p1" ? { ...pane, cache: { last_at: Date.now() - 60_000, ttl_ms: 3_600_000 } } : pane;
+    const caches = (root: ReactTestInstance, paneId: string, machineId = "local") => byClass(item(root, paneId, machineId), "agent-cache");
+    const root = await draw(roster(cached));
+    expect(caches(root, "w1C:p1").length).toBe(1);
+    expect(caches(root, "w1C:p1")[0]!.props["aria-label"]).toStartWith("Prompt cache (est.): ");
+    expect(caches(root, "w1D:p1").length).toBe(0);
+    await act(async () => { renderer?.unmount(); });
+    const [local] = roster(cached);
+    const away = await draw([local!, { ...structuredClone(local!), id: "laptop", name: "Laptop", state: "reconnecting" }]);
+    expect(caches(away, "w1C:p1", "local").length).toBe(1);
+    expect(caches(away, "w1C:p1", "laptop").length).toBe(0);
+  });
+
   it("leads the session line with the PC's name, a lone PC's too, and leaves it out of the words", async () => {
     const one = await draw(roster());
     expect(words(one, "w1C:p1")).toEqual(["Working"]);
