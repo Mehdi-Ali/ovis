@@ -338,6 +338,20 @@
   min-width: 0;
 }
 
+.mode-inbox .inbox-session {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-dim);
+  font-size: var(--fs-row-sub);
+  line-height: var(--lh-base);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mode-inbox.is-wide .inbox-session {
+  font-size: var(--fs-sm);
+}
+
 .mode-inbox .inbox-words {
   flex: 1 1 auto;
   min-width: 0;

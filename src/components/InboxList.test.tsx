@@ -181,6 +181,7 @@ describe("InboxList", () => {
   const anchor = { isConnected: true, focus() {}, querySelector: () => null, closest: () => null };
   const item = (root: ReactTestInstance, paneId: string, machineId = "local") => byClass(root, "inbox-item").find((node) => node.props["data-pane"] === paneId && node.props["data-machine"] === machineId)!;
   const words = (root: ReactTestInstance, paneId: string, machineId = "local") => byClass(item(root, paneId, machineId), "inbox-words").map(text);
+  const where = (root: ReactTestInstance, paneId: string, machineId = "local") => byClass(item(root, paneId, machineId), "inbox-session").map(text);
   const mark = (root: ReactTestInstance, paneId: string) => {
     const [slot] = byClass(item(root, paneId), "inbox-state");
     const [badge] = byClass(slot!, "sidebar-status");
@@ -208,10 +209,10 @@ describe("InboxList", () => {
     expect(root.findByType("section").props["aria-label"]).toBe("Agent inbox");
   });
 
-  it("draws a row as two lines, a name and one line of words, with no chip, no place line and no button inside it", async () => {
+  it("draws a row as three lines, a name, the PC and session, and one line of words, with no chip and no button inside it", async () => {
     const root = await draw(roster());
     for (const node of byClass(root, "inbox-item")) {
-      expect([byClass(node, "inbox-name").length, byClass(node, "inbox-words").length]).toEqual([1, 1]);
+      expect([byClass(node, "inbox-name").length, byClass(node, "inbox-session").length, byClass(node, "inbox-words").length]).toEqual([1, 1, 1]);
       expect([byClass(node, "inbox-chip").length, byClass(node, "inbox-place").length, byClass(node, "inbox-dot").length]).toEqual([0, 0, 0]);
       expect(node.findAll((inner) => inner.type === "button").length).toBe(1);
     }
@@ -242,7 +243,7 @@ describe("InboxList", () => {
     expect(words(root, "w1D:p1")).toEqual(["Needs you"]);
     expect(words(root, "w1C:p1")).toEqual(["Working"]);
     expect(words(root, "w1E:p1")).toEqual(["Done"]);
-    expect(words(root, "w1F:p1")).toEqual(["docs-site"]);
+    expect(words(root, "w1F:p1")).toEqual(["Ready"]);
   });
 
   it("says Ready for a resting agent whose name already says where it runs", async () => {
@@ -271,13 +272,15 @@ describe("InboxList", () => {
     expect([asking("w1D:p1"), asking("w1E:p1"), asking("w1C:p1"), asking("w1F:p1")]).toEqual([true, true, false, false]);
   });
 
-  it("leads the words with the PC's name only when more than one PC is shown", async () => {
+  it("leads the session line with the PC's name, a lone PC's too, and leaves it out of the words", async () => {
     const one = await draw(roster());
     expect(words(one, "w1C:p1")).toEqual(["Working"]);
+    expect(where(one, "w1C:p1")).toEqual(["workstation · Idempotent payments"]);
     await act(async () => { renderer?.unmount(); });
     const root = await draw(twoPcs());
-    expect(words(root, "w1C:p1", "local")).toEqual(["workstation · Working"]);
-    expect(words(root, "w1C:p1", "laptop")).toEqual(["Laptop · Working"]);
+    expect(words(root, "w1C:p1", "local")).toEqual(["Working"]);
+    expect(where(root, "w1C:p1", "local")).toEqual(["workstation · Idempotent payments"]);
+    expect(where(root, "w1C:p1", "laptop")).toEqual(["Laptop · Idempotent payments"]);
   });
 
   it("draws no rows for a PC that is disconnected or in error", async () => {
@@ -302,17 +305,18 @@ describe("InboxList", () => {
     expect(byClass(root, "inbox-add").length).toBe(0);
   });
 
-  it("says Offline after the name of a PC that is reconnecting when several PCs are shown", async () => {
+  it("says Offline for a PC that is reconnecting, its name on the session line", async () => {
     const root = await draw(twoPcs("reconnecting"));
-    expect(words(root, "w1D:p1", "laptop")).toEqual(["Laptop · Offline"]);
+    expect(words(root, "w1D:p1", "laptop")).toEqual(["Offline"]);
+    expect(where(root, "w1D:p1", "laptop")[0]).toStartWith("Laptop");
   });
 
   it("names a row for a screen reader: the agent's kind, its name, its state, then its words", async () => {
     const plan = { current: "Write the export guard test", done: 1, total: 3 };
     const root = await draw(roster((pane) => pane.pane_id === "w1C:p1" ? { ...pane, plan } as HerdrPane : pane));
     const label = (paneId: string) => byClass(item(root, paneId), "inbox-row")[0]!.props["aria-label"] as string;
-    expect(label("w1C:p1")).toBe("Claude Code, Idempotent payments, Working, Write the export guard test");
-    expect(label("w1D:p1")).toBe("Codex, Guard the export button, Needs you");
+    expect(label("w1C:p1")).toBe("Claude Code, Idempotent payments, workstation · Idempotent payments, Working, Write the export guard test");
+    expect(label("w1D:p1")).toBe("Codex, Guard the export button, workstation · Guard the export button, Needs you");
   });
 
   it("opens a row's agent on its PC when pressed", async () => {
@@ -687,12 +691,12 @@ describe("InboxList", () => {
     expect(time!.props.className).toBe("inbox-time");
     expect(time!.parent!.props.className).toBe("inbox-line");
     expect(Math.abs(Date.parse(time!.props.dateTime) - Date.parse(at))).toBeLessThan(1000);
-    expect(label(root, "w1E:p1")).toBe("Gajae Code, Why did the backup fail?, Done, All six export tests pass., 6m");
+    expect(label(root, "w1E:p1")).toBe("Gajae Code, Why did the backup fail?, workstation · Why did the backup fail?, Done, All six export tests pass., 6m");
   });
 
   it("shows a resting agent's last words in place of where it runs, the user's own message marked as theirs", async () => {
     const root = await draw(roster());
-    expect(words(root, "w1F:p1")).toEqual(["docs-site"]);
+    expect(words(root, "w1F:p1")).toEqual(["Ready"]);
     await answerSummaries({ "w1F:p1": said("Run the export tests again", ago(2.5), { role: "user" }) });
     expect(words(root, "w1F:p1")).toEqual(["You: Run the export tests again"]);
   });
@@ -742,7 +746,7 @@ describe("InboxList", () => {
     await answerSummaries({ "w1E:p1": said("Error: rate limited", ago(1.5), { failed: true }), "w1F:p1": said("All good.", ago(1.5)) });
     const failed = byClass(item(root, "w1E:p1"), "sidebar-status")[0]!;
     expect([failed.props["data-status"], failed.props["aria-label"], failed.props.className]).toEqual(["failed", "Turn failed", "badge badge-blocked sidebar-status"]);
-    expect(label(root, "w1E:p1")).toBe("Gajae Code, Why did the backup fail?, Turn failed, Error: rate limited, 1m");
+    expect(label(root, "w1E:p1")).toBe("Gajae Code, Why did the backup fail?, workstation · Why did the backup fail?, Turn failed, Error: rate limited, 1m");
     expect(mark(root, "w1F:p1")).toEqual({ state: "done", label: "Done", drawn: true });
     expect(String(item(root, "w1E:p1").props.className).split(" ")).toContain("is-asking");
   });
@@ -868,7 +872,7 @@ describe("InboxList", () => {
       const row = byClass(item(root, "w1D:p1"), "inbox-row")[0]!;
       expect(byClass(row, "inbox-sub").length).toBe(0);
       expect(String((row.children.at(-1) as ReactTestInstance).props.className).split(" ")).toContain("inbox-state");
-      expect(row.props.title).toBe("Guard the export button\nNeeds you");
+      expect(row.props.title).toBe("Guard the export button\nworkstation · Guard the export button\nNeeds you");
     });
 
     it("draws no time on a row, and says it in the row's name and its tooltip", async () => {
@@ -876,10 +880,10 @@ describe("InboxList", () => {
       await answerSummaries({ "w1E:p1": said("All six export tests pass.", ago(6.5)) });
       expect(times(root, "w1E:p1")).toEqual([]);
       const row = byClass(item(root, "w1E:p1"), "inbox-row")[0]!;
-      expect(row.props["aria-label"]).toBe("Gajae Code, Why did the backup fail?, Done, All six export tests pass., 6m");
+      expect(row.props["aria-label"]).toBe("Gajae Code, Why did the backup fail?, workstation · Why did the backup fail?, Done, All six export tests pass., 6m");
       const lines = String(row.props.title).split("\n");
-      expect(lines.slice(0, 2)).toEqual(["Why did the backup fail?", "All six export tests pass."]);
-      expect(lines[2]).toStartWith("6m · ");
+      expect(lines.slice(0, 3)).toEqual(["Why did the backup fail?", "workstation · Why did the backup fail?", "All six export tests pass."]);
+      expect(lines[3]).toStartWith("6m · ");
     });
 
     it("draws no More and no way out of its own: the mode's rail beside it holds them, whatever the shell hands the list", async () => {

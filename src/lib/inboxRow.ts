@@ -1,5 +1,8 @@
+import type { SidebarAgent } from "../../shared/agent-roster.ts";
 import type { AgentGroup } from "./agentRoster.ts";
 import type { Translate } from "./i18n.ts";
+import { nonblank } from "../../shared/agent-roster.ts";
+import { customTabLabel } from "./tabName.ts";
 
 export function inboxStateWord(group: AgentGroup, t: Translate): string {
   switch (group) {
@@ -14,8 +17,17 @@ export function inboxAsks(group: AgentGroup): boolean {
   return group === "blocked" || group === "done";
 }
 
-export function inboxRowLine(input: { online: boolean; group: AgentGroup; words: string | null; place: string; machine: string | null; failed?: boolean }, t: Translate): string {
-  const said = !input.online ? t("Offline")
-    : input.words ?? (input.failed ? t("Turn failed") : input.group === "idle" && input.place !== "" ? input.place : inboxStateWord(input.group, t));
-  return input.machine === null ? said : `${input.machine} · ${said}`;
+/** The session a row stands for: its tab's name, else the pane's title, else its workspace's label (a pane with no tab info has no tab). */
+export function inboxSessionName({ tab, pane, workspace }: SidebarAgent): string {
+  return (tab ? customTabLabel(tab) : null) ?? nonblank(pane.label) ?? nonblank(pane.title) ?? nonblank(workspace.label) ?? "";
+}
+
+/** `<PC> · <session>`: the PC always shows, a lone one too. */
+export function inboxPlaceLine(machine: string, session: string): string {
+  return session === "" ? machine : `${machine} · ${session}`;
+}
+
+export function inboxRowLine(input: { online: boolean; group: AgentGroup; words: string | null; failed?: boolean }, t: Translate): string {
+  if (!input.online) return t("Offline");
+  return input.words ?? (input.failed ? t("Turn failed") : inboxStateWord(input.group, t));
 }
