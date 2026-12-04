@@ -2785,6 +2785,15 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   is used, each agent keeps its own. The idea that the first screen lists the agents, the ones
   that need the user first, is the herdr phone app's Inbox's and T3 Code's phone session
   list's.
+- Sessions first (the fork's additions to the list). Each row's second line is `<PC> · <session>`
+  (the PC always, a lone one too; the session is the tab's name, else the pane's title, else the
+  workspace's label), then the words line, and the prompt cache estimate (`AgentCacheMark`) stands
+  before the state's mark. Rows draw in the order needs you, done, working, ready (the sidebar keeps
+  its own order). The filter menu adds a By workspace section of checkable items, one per workspace
+  by PC and workspace, narrowing the list; a workspace that closes drops out of the choice. The round
+  button is Add: New session (pick the PC when several, then a workspace; it opens the New tab
+  dialog) or New workspace. The design follows the Codex and Claude apps' session lists, where a
+  row names the place it runs in; the workspace filter and the Add menu are Ovis's own.
 
 ### Plan meters (`.usage*`)
 - Right of the Settings gear, one button holding as many chips as the row has room for (judged
