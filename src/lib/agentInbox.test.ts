@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Machine } from "../../shared/machines.ts";
 import type { AgentStatus, HerdrPane } from "../../shared/protocol.ts";
 import machinesFixture from "../../site/demo/fixtures/machines.json";
-import { heldOrder, INBOX_GROUP_ORDER, inboxEmpty, inboxFiltered, inboxOrder, inboxSearched, inboxSinceAt, inboxStartsOpen, inboxStatus, inboxWords, questionWords } from "./agentInbox.ts";
+import { heldOrder, inboxByWorkspace, INBOX_GROUP_ORDER, inboxWorkspaces, pruneInboxWorkspaces, inboxEmpty, inboxFiltered, inboxOrder, inboxSearched, inboxSinceAt, inboxStartsOpen, inboxStatus, inboxWords, questionWords } from "./agentInbox.ts";
 import type { AgentRow } from "./agentRoster.ts";
 import type { SidebarActivity } from "./sidebarActivity.tsx";
 
@@ -46,6 +46,40 @@ describe("agent inbox", () => {
 
     it("orders every PC's rows by name under Name, a tie by the PCs' order", () => {
       expect(order(inboxOrder(pcs, resting, { sort: "name", name: named }))).toEqual(["local/w1D:p1", "lab/w1D:p1", "local/w1C:p1", "lab/w1C:p1", "local/w1F:p1", "lab/w1F:p1", "local/w1E:p1", "lab/w1E:p1"]);
+    });
+  });
+
+  describe("workspace filter", () => {
+    const lab: Machine = { ...JSON.parse(JSON.stringify(fixture[0])), id: "lab", name: "lab" };
+    const rowsOf = (machines: Machine[]) => inboxOrder(machines, activity());
+
+    it("lists a PC's workspaces under their labels when one PC shows", () => {
+      expect(inboxWorkspaces(fixture).map(({ key, label }) => [key, label])).toEqual(fixture[0]!.snapshot!.workspaces.map((workspace) => [`local:${workspace.workspace_id}`, workspace.label]));
+    });
+
+    it("keys by PC and workspace and names the PC when several show, a same label twice", () => {
+      const entries = inboxWorkspaces([fixture[0]!, lab]);
+      const checkout = entries.filter(({ label }) => label.endsWith("checkout-api"));
+      expect(checkout.map(({ key, label }) => [key, label])).toEqual([["local:w1C", "workstation · checkout-api"], ["lab:w1C", "lab · checkout-api"]]);
+      expect(checkout.map(({ machineId, workspaceId }) => [machineId, workspaceId])).toEqual([["local", "w1C"], ["lab", "w1C"]]);
+    });
+
+    it("leaves out a PC that is away", () => {
+      expect(inboxWorkspaces([fixture[0]!, { ...lab, state: "disconnected" }]).every(({ machineId }) => machineId === "local")).toBe(true);
+    });
+
+    it("keeps only the rows of the chosen workspaces, every row for none", () => {
+      const rows = rowsOf([fixture[0]!, lab]);
+      expect(inboxByWorkspace(rows, new Set()).length).toBe(rows.length);
+      expect(inboxByWorkspace(rows, new Set(["lab:w1C"])).map(({ machine, entry }) => `${machine.id}/${entry.pane.pane_id}`)).toEqual(["lab/w1C:p1"]);
+      expect(inboxByWorkspace(rows, new Set(["local:w1C", "local:w1D"]))).toEqual(rows.filter(({ machine, entry }) => machine.id === "local" && ["w1C:p1", "w1D:p1"].includes(entry.pane.pane_id)));
+    });
+
+    it("drops a key whose workspace is gone, and keeps the set it was given when none is", () => {
+      const keys = new Set(["local:w1C", "local:gone", "lab:w1C"]);
+      expect([...pruneInboxWorkspaces(keys, fixture)]).toEqual(["local:w1C"]);
+      const live = new Set(["local:w1C"]);
+      expect(pruneInboxWorkspaces(live, fixture)).toBe(live);
     });
   });
 

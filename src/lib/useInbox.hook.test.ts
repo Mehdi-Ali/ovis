@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { createElement, type RefObject } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { Machine } from "../../shared/machines.ts";
+import machinesFixture from "../../site/demo/fixtures/machines.json";
 import type { AppLink } from "./deepLink.ts";
 import { INBOX_FROM_KEY, INBOX_LIST_KEY, useInbox, useInboxShell, wayInOpensThread } from "./useInbox.ts";
 import { QuestionReads } from "./useInboxQuestions.ts";
@@ -323,6 +325,22 @@ describe("useInbox", () => {
 
     await act(async () => { inbox.show(); });
     expect([inbox.shown, inbox.cold]).toEqual([true, false]);
+  });
+
+  it("toggles a workspace in and out of the filter, and drops one that closed", async () => {
+    const pcs: Machine[] = JSON.parse(JSON.stringify(machinesFixture.machines));
+    await mount(true);
+    expect([...inbox.workspaces]).toEqual([]);
+
+    await act(async () => { inbox.toggleWorkspace("local:w1C"); });
+    await act(async () => { inbox.toggleWorkspace("local:w1D"); });
+    expect([...inbox.workspaces]).toEqual(["local:w1C", "local:w1D"]);
+    await act(async () => { inbox.toggleWorkspace("local:w1C"); });
+    expect([...inbox.workspaces]).toEqual(["local:w1D"]);
+
+    const left = pcs.map((pc) => ({ ...pc, snapshot: { ...pc.snapshot!, workspaces: pc.snapshot!.workspaces.filter((workspace) => workspace.workspace_id !== "w1D") } }));
+    await act(async () => { inbox.pruneWorkspaces(left); });
+    expect([...inbox.workspaces]).toEqual([]);
   });
 
   it("keeps one question reader while the list is left and shown again", async () => {

@@ -1,10 +1,10 @@
 import { tally, usageCounters } from "../lib/usageCounters.ts";
 import { useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from "react";
-import { Ellipsis, ListFilter, Monitor, Plus, Search, Terminal, TriangleAlert, X } from "lucide-react";
+import { Ellipsis, Folder, ListFilter, Monitor, Plus, Search, Terminal, TriangleAlert, X } from "lucide-react";
 
 import type { Machine } from "../../shared/machines.ts";
 import type { AgentStatus } from "../../shared/protocol.ts";
-import { heldOrder, INBOX_FILTERS, inboxEmpty, inboxFiltered, inboxKey, inboxOrder, inboxSearched, inboxSinceAt, inboxStatus, inboxWords, plainWords, type InboxFilter } from "../lib/agentInbox.ts";
+import { heldOrder, INBOX_FILTERS, inboxByWorkspace, inboxEmpty, inboxFiltered, inboxKey, inboxOrder, inboxSearched, inboxSinceAt, inboxStatus, inboxWords, inboxWorkspaces, plainWords, pruneInboxWorkspaces, type InboxFilter } from "../lib/agentInbox.ts";
 import { agentGroup, type AgentRow } from "../lib/agentRoster.ts";
 import { stateSince } from "../lib/agentStateSince.ts";
 import type { HeaderConnection } from "../lib/headerConnection.ts";
@@ -26,7 +26,7 @@ import { useMediaQuery } from "../lib/useMediaQuery.ts";
 import { AgentCacheMark } from "./AgentCacheMark.tsx";
 import { AgentMark } from "./AgentMark.tsx";
 import { agentRowTitle, blockedNote, stateAge } from "./AgentSidebar.tsx";
-import { RowMenu } from "./RowMenu.tsx";
+import { RowMenu, type RowMenuItem } from "./RowMenu.tsx";
 import { StatusBadge } from "./Sidebar.tsx";
 import "./InboxList.css";
 
@@ -46,6 +46,11 @@ export interface InboxListProps {
   wide: boolean;
   filter: InboxFilter;
   onFilter(filter: InboxFilter): void;
+  /** the chosen workspaces, by PC and workspace id; none chosen shows every workspace */
+  workspaces: ReadonlySet<string>;
+  onWorkspace(key: string): void;
+  /** asks the owner of the chosen set to drop the workspaces that closed */
+  onPruneWorkspaces?(machines: readonly Machine[]): void;
   query: string;
   onQuery(query: string): void;
   scroll: RefObject<number>;
@@ -81,7 +86,7 @@ export function InboxAvatar({ mark }: { mark: string | null }) {
   );
 }
 
-export function InboxList({ ref, machines, activity, watching, wide, filter, onFilter, query, onQuery, scroll, focus, current = null, onOpen, onNew, questionReads, summaryReads, more, note, connection = null, failure = null }: InboxListProps) {
+export function InboxList({ ref, machines, activity, watching, wide, filter, onFilter, workspaces, onWorkspace, onPruneWorkspaces, query, onQuery, scroll, focus, current = null, onOpen, onNew, questionReads, summaryReads, more, note, connection = null, failure = null }: InboxListProps) {
   const t = useT();
   const pressPane = useContext(PanePressContext);
   const root = useRef<HTMLElement>(null);
@@ -104,7 +109,11 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
       question: questions.get(key) ?? null, plan: online ? row.entry.pane.plan : undefined, last: lastWords(summaries.get(key), t),
     });
   };
-  const found = inboxSearched(inboxFiltered(all, filter, activity), query, machines, t, wordsOf);
+  // a chosen workspace that closed no longer narrows the list, before the owner prunes it
+  const chosen = useMemo(() => pruneInboxWorkspaces(workspaces, machines), [workspaces, machines]);
+  useEffect(() => { onPruneWorkspaces?.(machines); }, [machines, onPruneWorkspaces]);
+  const choices = useMemo(() => inboxWorkspaces(machines), [machines]);
+  const found = inboxSearched(inboxByWorkspace(inboxFiltered(all, filter, activity), chosen), query, machines, t, wordsOf);
 
   // a state change never moves a row under a finger or the keyboard's focus (AgentSidebar.tsx): while either is in
   // the list, rows keep the order last drawn; the reader's own doing (a filter, a query) draws them as they are at
@@ -119,7 +128,7 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
     pressTimer.current = setTimeout(() => { pressTimer.current = null; setPressHeld(false); }, PRESS_HOLD_MS);
   };
   useEffect(() => () => { if (pressTimer.current !== null) clearTimeout(pressTimer.current); }, []);
-  const readerKey = `${filter}\n${query}`;
+  const readerKey = `${filter}\n${[...chosen].join(",")}\n${query}`;
   const kept = useRef<{ readerKey: string; order: readonly string[] } | null>(null);
   const holding = (focusIn || pressHeld) && kept.current?.readerKey === readerKey;
   const shown = holding ? heldOrder(found, inboxKey, kept.current?.order ?? []) : found;
@@ -247,13 +256,23 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
     </button>
   );
   const filterWord = (value: InboxFilter): string => value === "all" ? t("All") : inboxStateWord(value, t);
-  const filterLabel = filter === "all" ? t("Filter by state") : t("Filter by state: {state}", { state: filterWord(filter) });
+  const filterLabel = filter !== "all" ? t("Filter by state: {state}", { state: filterWord(filter) }) : chosen.size > 0 ? t("Filtered by workspace") : t("Filter by state");
   const filterButton = (
-    <button type="button" className={`icon-button inbox-round inbox-filter-toggle${filter === "all" ? "" : " is-on"}`} aria-label={filterLabel} title={filterLabel}
+    <button type="button" className={`icon-button inbox-round inbox-filter-toggle${filter === "all" && chosen.size === 0 ? "" : " is-on"}`} aria-label={filterLabel} title={filterLabel}
       aria-haspopup={popup} aria-expanded={filterMenu !== null} onClick={(event) => { if (filterMenu === null) tally(() => usageCounters.count("inbox_filter")); setFilterMenu(filterMenu === null ? event.currentTarget : null); }}>
       <ListFilter aria-hidden="true" />
     </button>
   );
+  const filterItems: RowMenuItem[] = [
+    ...INBOX_FILTERS.map((value): RowMenuItem => ({
+      id: value, label: filterWord(value), icon: ListFilter, checked: filter === value, run: () => onFilter(value),
+      ...(value === "all" ? {} : { glyph: <span className="inbox-filter-mark" aria-hidden="true"><StatusBadge compact status={value} label={filterWord(value)} /></span> }),
+    })),
+    ...choices.map((choice, at): RowMenuItem => ({
+      id: `workspace:${choice.key}`, label: choice.label, icon: Folder, checked: chosen.has(choice.key), multi: true, keepOpen: true,
+      ...(at === 0 ? { divider: true, heading: t("By workspace") } : {}), run: () => onWorkspace(choice.key),
+    })),
+  ];
   const connectionWord = useAnnouncedText(connection === null ? null : t(connection === "connected" ? "Connected" : "Reconnecting…"));
   const connectionLine = <p className={connectionWord === null ? "visually-hidden" : "inbox-connection"} role="status">{connectionWord}</p>;
   const moreButton = more && (
@@ -344,11 +363,7 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
       </div>}
       {pcMenu !== null && !watching && connected.length > 1 && <RowMenu anchor={pcMenu} title={t("New workspace")} onClose={() => setPcMenu(null)}
         items={connected.map((machine) => ({ id: machine.id, label: machine.name, icon: Monitor, run: () => { tally(() => usageCounters.count("new_workspace_by_button")); onNew(machine.id); } }))} />}
-      {filterMenu !== null && <RowMenu anchor={filterMenu} title={t("Filter by state")} choice onClose={() => setFilterMenu(null)}
-        items={INBOX_FILTERS.map((value) => ({
-          id: value, label: filterWord(value), icon: ListFilter, checked: filter === value, run: () => onFilter(value),
-          ...(value === "all" ? {} : { glyph: <span className="inbox-filter-mark" aria-hidden="true"><StatusBadge compact status={value} label={filterWord(value)} /></span> }),
-        }))} />}
+      {filterMenu !== null && <RowMenu anchor={filterMenu} title={t("Filter by state")} choice onClose={() => setFilterMenu(null)} items={filterItems} />}
     </section>
   );
 }

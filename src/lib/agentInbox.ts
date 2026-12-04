@@ -1,7 +1,7 @@
 import type { Machine } from "../../shared/machines.ts";
 import { parseInline, shownText } from "../../shared/markdown.ts";
 import type { AgentStatus, PlanSummary } from "../../shared/protocol.ts";
-import { agentGroup, agentRoster, groupAgentRows, type AgentGroup, type AgentRow } from "./agentRoster.ts";
+import { agentGroup, agentRoster, agentsShown, groupAgentRows, type AgentGroup, type AgentRow } from "./agentRoster.ts";
 import { fileFromLink, type AppLink } from "./deepLink.ts";
 import type { Translate } from "./i18n.ts";
 import type { AgentGroupSort } from "./settings.ts";
@@ -33,6 +33,30 @@ export function inboxOrder(machines: readonly Machine[], activity: SidebarActivi
 
 export function inboxFiltered(rows: readonly AgentRow[], filter: InboxFilter, activity: SidebarActivity): AgentRow[] {
   return filter === "all" ? [...rows] : rows.filter((row) => agentGroup(inboxStatus(row, activity)) === filter);
+}
+
+export interface InboxWorkspace { key: string; machineId: string; workspaceId: string; label: string }
+
+/** Every workspace of the PCs the list draws, keyed by PC and workspace id; the PC's name leads the label when several PCs show. */
+export function inboxWorkspaces(machines: readonly Machine[]): InboxWorkspace[] {
+  const shown = machines.filter(agentsShown);
+  return shown.flatMap((machine) => (machine.snapshot?.workspaces ?? []).map((workspace) => ({
+    key: `${machine.id}:${workspace.workspace_id}`, machineId: machine.id, workspaceId: workspace.workspace_id,
+    label: shown.length > 1 ? `${machine.name} · ${workspace.label}` : workspace.label,
+  })));
+}
+
+/** The rows of the chosen workspaces; none chosen keeps every row. */
+export function inboxByWorkspace(rows: readonly AgentRow[], keys: ReadonlySet<string>): AgentRow[] {
+  return keys.size === 0 ? [...rows] : rows.filter(({ machine, entry }) => keys.has(`${machine.id}:${entry.workspace.workspace_id}`));
+}
+
+/** The chosen keys that still name a workspace: the same set when none went stale. */
+export function pruneInboxWorkspaces(keys: ReadonlySet<string>, machines: readonly Machine[]): ReadonlySet<string> {
+  if (keys.size === 0) return keys;
+  const live = new Set(inboxWorkspaces(machines).map(({ key }) => key));
+  const kept = [...keys].filter((key) => live.has(key));
+  return kept.length === keys.size ? keys : new Set(kept);
 }
 
 export function inboxSearched(rows: readonly AgentRow[], query: string, machines: readonly Machine[], t: Translate, words: (row: AgentRow) => string | null): AgentRow[] {

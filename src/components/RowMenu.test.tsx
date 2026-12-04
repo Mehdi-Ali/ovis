@@ -5,7 +5,7 @@ import { Pencil } from "lucide-react";
 
 import { SettingsProvider } from "../lib/settings.ts";
 import { SHEET_QUERY } from "../lib/sheets.ts";
-import { RowMenu } from "./RowMenu.tsx";
+import { RowMenu, type RowMenuItem } from "./RowMenu.tsx";
 
 const node = (): HTMLElement => ({
   isConnected: true, offsetWidth: 200, offsetHeight: 100, clientHeight: 100, scrollHeight: 100, dataset: {},
@@ -21,7 +21,7 @@ describe("how the row menu closes from outside it", () => {
   let frames: FrameRequestCallback[];
   let closes: number;
 
-  async function draw(phone: boolean, anchor = node(), { point, menuNode = node() }: { readonly point?: { x: number; y: number }; readonly menuNode?: HTMLElement } = {}): Promise<void> {
+  async function draw(phone: boolean, anchor = node(), { point, menuNode = node(), items }: { readonly point?: { x: number; y: number }; readonly menuNode?: HTMLElement; readonly items?: RowMenuItem[] } = {}): Promise<void> {
     for (const key of ["window", "document", "navigator", "getComputedStyle", "localStorage", "IS_REACT_ACT_ENVIRONMENT"]) descriptors.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
     events = new EventTarget();
     frames = [];
@@ -37,7 +37,7 @@ describe("how the row menu closes from outside it", () => {
     define("getComputedStyle", (element: Element) => ({ overflowX: "visible", overflowY: element === anchor.parentElement ? "auto" : "visible", getPropertyValue: () => "" }));
     function OpenMenu() {
       const [open, setOpen] = useState(true);
-      return open ? createElement(RowMenu, { anchor, point, title: "w1", items: [{ id: "rename", label: "Rename", icon: Pencil, run() {} }], onClose: () => { closes++; setOpen(false); } }) : null;
+      return open ? createElement(RowMenu, { anchor, point, title: "w1", items: items ?? [{ id: "rename", label: "Rename", icon: Pencil, run() {} }], choice: items !== undefined, onClose: () => { closes++; setOpen(false); } }) : null;
     }
     await act(async () => { renderer = create(createElement(SettingsProvider, null, createElement(OpenMenu)), { createNodeMock: node }); });
   }
@@ -137,5 +137,23 @@ describe("how the row menu closes from outside it", () => {
     Object.assign(menuNode, { offsetHeight: 500, clientHeight: 500, scrollHeight: 500 });
     await frame();
     expect(top()).toBe(96);
+  });
+
+  it("draws a heading above its item, and a multi item as a checkbox that runs and leaves the menu open", async () => {
+    let ran = 0;
+    await draw(false, node(), { items: [
+      { id: "one", label: "One", icon: Pencil, checked: true, run() {} },
+      { id: "ws", label: "Workspace", icon: Pencil, checked: false, multi: true, keepOpen: true, divider: true, heading: "Workspaces", run() { ran++; } },
+    ] });
+    const root = renderer!.root;
+    expect(root.findAllByProps({ className: "row-menu-heading" }).map((heading) => heading.children.join(""))).toEqual(["Workspaces"]);
+    const roles = root.findAll((item) => item.type === "button" && item.props["data-item"] !== undefined).map((item) => [item.props["data-item"], item.props.role, item.props["aria-checked"]]);
+    expect(roles).toEqual([["one", "menuitemradio", true], ["ws", "menuitemcheckbox", false]]);
+    const ws = root.findAll((item) => item.type === "button" && item.props["data-item"] === "ws")[0]!;
+    await act(async () => { ws.props.onClick(); });
+    expect([ran, closes]).toEqual([1, 0]);
+    const one = root.findAll((item) => item.type === "button" && item.props["data-item"] === "one")[0]!;
+    await act(async () => { one.props.onClick(); });
+    expect(closes).toBe(1);
   });
 });

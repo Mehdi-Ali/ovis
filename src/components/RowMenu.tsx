@@ -19,6 +19,12 @@ export interface RowMenuItem {
   icon: LucideIcon;
   glyph?: ReactNode;
   divider?: boolean;
+  /** a small label drawn above this item, starting a section */
+  heading?: string;
+  /** a checkable item in a `choice` menu: it toggles on its own, beside the menu's single choice */
+  multi?: boolean;
+  /** a press runs it and leaves the menu open */
+  keepOpen?: boolean;
   danger?: boolean;
   current?: boolean;
   checked?: boolean;
@@ -163,7 +169,7 @@ export function RowMenu({ anchor, point, restoreFocusTo, title, subtitle, alert,
 
   const run = (item: RowMenuItem): void => {
     if (item.disabled) return;
-    onClose();
+    if (!item.keepOpen) onClose();
     item.run();
   };
   const runAside = (aside: NonNullable<RowMenuItem["aside"]>): void => {
@@ -186,15 +192,16 @@ export function RowMenu({ anchor, point, restoreFocusTo, title, subtitle, alert,
           )}
           <div className="row-sheet-items" role={choice ? "menu" : undefined} aria-label={choice ? title : undefined}>
             {items.map((item) => {
+              const heading = item.heading === undefined ? null : <span key={`${item.id}:heading`} className="row-sheet-heading" role="presentation">{item.heading}</span>;
               const button = (
-                <button key={item.id} type="button" data-item={item.id} className={`row-sheet-item${item.danger ? " is-danger" : ""}${item.divider && !item.aside ? " has-divider" : ""}${item.disabled ? " is-disabled" : ""}`} aria-current={item.current ? "true" : undefined} role={choice ? "menuitemradio" : undefined} aria-checked={choice ? item.checked === true : undefined} aria-pressed={choice ? undefined : item.checked} aria-disabled={item.disabled || undefined} title={item.title} onMouseDown={keepFocus} onMouseEnter={point ? (event) => event.currentTarget.focus({ preventScroll: true }) : undefined} onClick={() => run(item)}>
+                <button key={item.id} type="button" data-item={item.id} className={`row-sheet-item${item.danger ? " is-danger" : ""}${item.divider && !item.aside ? " has-divider" : ""}${item.disabled ? " is-disabled" : ""}`} aria-current={item.current ? "true" : undefined} role={item.multi ? "menuitemcheckbox" : choice ? "menuitemradio" : undefined} aria-checked={item.multi ? item.checked === true : choice ? item.checked === true : undefined} aria-pressed={choice || item.multi ? undefined : item.checked} aria-disabled={item.disabled || undefined} title={item.title} onMouseDown={keepFocus} onMouseEnter={point ? (event) => event.currentTarget.focus({ preventScroll: true }) : undefined} onClick={() => run(item)}>
                   {item.glyph ?? <item.icon aria-hidden="true" />}
                   <span className="row-sheet-label">{item.label}</span>
                   {item.hint && <span className="row-sheet-hint">{item.hint}</span>}
                   {item.checked && <Check className="row-sheet-check" aria-hidden="true" />}
                 </button>
               );
-              if (!item.aside) return button;
+              if (!item.aside) return heading === null ? button : <Fragment key={item.id}>{heading}{button}</Fragment>;
               const { aside } = item;
               return (
                 <div key={item.id} className={`row-sheet-line${item.divider ? " has-divider" : ""}${item.current ? " is-current" : ""}`}>
@@ -220,7 +227,8 @@ export function RowMenu({ anchor, point, restoreFocusTo, title, subtitle, alert,
       {items.map((item) => (
         <Fragment key={item.id}>
           {item.divider && <span className="row-menu-divider" role="separator" />}
-          <button type="button" data-item={item.id} role={choice ? "menuitemradio" : item.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={choice ? item.checked === true : item.checked} className={`menu-item${item.danger ? " is-danger" : ""}${item.disabled ? " is-disabled" : ""}`} aria-current={item.current ? "true" : undefined} aria-disabled={item.disabled || undefined} title={item.title} onMouseDown={keepFocus} onMouseEnter={point ? (event) => event.currentTarget.focus({ preventScroll: true }) : undefined} onClick={() => run(item)}>
+          {item.heading !== undefined && <span className="row-menu-heading" role="presentation">{item.heading}</span>}
+          <button type="button" data-item={item.id} role={item.multi ? "menuitemcheckbox" : choice ? "menuitemradio" : item.checked === undefined ? "menuitem" : "menuitemcheckbox"} aria-checked={item.multi ? item.checked === true : choice ? item.checked === true : item.checked} className={`menu-item${item.danger ? " is-danger" : ""}${item.disabled ? " is-disabled" : ""}`} aria-current={item.current ? "true" : undefined} aria-disabled={item.disabled || undefined} title={item.title} onMouseDown={keepFocus} onMouseEnter={point ? (event) => event.currentTarget.focus({ preventScroll: true }) : undefined} onClick={() => run(item)}>
             {item.glyph ?? <item.icon aria-hidden="true" />}
             <span className="menu-item-main">{item.label}</span>
             {item.hint && <span className="menu-item-hint">{item.hint}</span>}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { INBOX_FILTERS, inboxStartsOpen, type InboxFilter } from "./agentInbox.ts";
+import type { Machine } from "../../shared/machines.ts";
+import { INBOX_FILTERS, inboxStartsOpen, pruneInboxWorkspaces, type InboxFilter } from "./agentInbox.ts";
 import type { PaneView } from "./actions.ts";
 import type { AppLink } from "./deepLink.ts";
 import { focusWorkspaceListToggle } from "./focus.ts";
@@ -161,6 +162,15 @@ export function useInbox({ on, initialLink, drawerOpenRef }: {
   const [kept] = useState(keptList);
   const [filter, setFilter] = useState<InboxFilter>(kept.filter);
   const [query, setQuery] = useState(kept.query);
+  // the chosen workspaces, by PC and workspace id: not kept across a reload, as the state filter is
+  const [workspaces, setWorkspaces] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleWorkspace = useCallback((key: string) => setWorkspaces((chosen) => {
+    const next = new Set(chosen);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  }), []);
+  /** drops a chosen workspace that is no longer on any PC the list draws */
+  const pruneWorkspaces = useCallback((machines: readonly Machine[]) => setWorkspaces((chosen) => pruneInboxWorkspaces(chosen, machines)), []);
   const scroll = useRef(kept.scroll);
   const list = useRef<InboxListHandle>(null);
   const listRef = useRef({ filter, query });
@@ -179,5 +189,5 @@ export function useInbox({ on, initialLink, drawerOpenRef }: {
   const [questionReads] = useState(newQuestionReads);
   const [summaryReads] = useState(newSummaryReads);
   const coveredRef = useMemo(() => ({ get current(): boolean { return drawerOpenRef.current === true || shownRef.current; } }) as RefObject<boolean>, [drawerOpenRef]);
-  return { enabled, shown, cold, shownRef, enabledRef, coveredRef, show, leave, back, filter, setFilter, query, setQuery, scroll, list, questionReads, summaryReads, focus: { opening, taken: focusTaken } };
+  return { enabled, shown, cold, shownRef, enabledRef, coveredRef, show, leave, back, filter, setFilter, workspaces, toggleWorkspace, pruneWorkspaces, query, setQuery, scroll, list, questionReads, summaryReads, focus: { opening, taken: focusTaken } };
 }

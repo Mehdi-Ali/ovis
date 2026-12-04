@@ -128,6 +128,7 @@ describe("InboxList", () => {
     searchToggleHidden?: boolean;
     more?: Parameters<typeof InboxList>[0]["more"]; note?: ReactNode;
     handle?: { current: InboxListHandle | null };
+    workspaces?: ReadonlySet<string>; onWorkspace?: (key: string) => void; onPruneWorkspaces?: (machines: readonly Machine[]) => void;
     onFilter?: (filter: InboxFilter) => void; onQuery?: (query: string) => void;
     onOpen?: (machineId: string, paneId: string) => void; onNew?: (machineId: string) => void;
   }
@@ -140,7 +141,7 @@ describe("InboxList", () => {
   const view = (machines: Machine[], options: DrawOptions): ReactElement => <SettingsProvider><PanePressContext.Provider value={(machineId, paneId) => presses.push(`${machineId}/${paneId}`)}>
     <Stamping machines={machines} activity={options.activity ?? activity} />
     <InboxList ref={options.handle} machines={machines} activity={options.activity ?? activity} watching={options.watching ?? false} wide={options.wide ?? false} current={options.current ?? null}
-      filter={options.filter ?? "all"} onFilter={options.onFilter ?? (() => {})} query={options.query ?? ""} onQuery={options.onQuery ?? (() => {})} scroll={scroll} focus={{ opening: options.opening ?? 1, taken, row: options.returnTo ?? null }}
+      filter={options.filter ?? "all"} onFilter={options.onFilter ?? (() => {})} workspaces={options.workspaces ?? new Set()} onWorkspace={options.onWorkspace ?? (() => {})} onPruneWorkspaces={options.onPruneWorkspaces} query={options.query ?? ""} onQuery={options.onQuery ?? (() => {})} scroll={scroll} focus={{ opening: options.opening ?? 1, taken, row: options.returnTo ?? null }}
       onOpen={options.onOpen ?? (() => {})} onNew={options.onNew ?? (() => {})} questionReads={questionReads} summaryReads={summaryReads} more={options.more} note={options.note} connection={options.connection ?? null} failure={options.failure ?? null} />
   </PanePressContext.Provider></SettingsProvider>;
   const draw = async (machines: Machine[], options: DrawOptions = {}) => {
@@ -354,7 +355,7 @@ describe("InboxList", () => {
     const [menu] = menus(root);
     expect(menu!.props.choice).toBe(true);
     expect(menu!.props.title).toBe("Filter by state");
-    expect(menu!.props.items.map((entry: { id: string; label: string; checked: boolean }) => `${entry.id}:${entry.label}:${entry.checked}`)).toEqual(["all:All:true", "blocked:Needs you:false", "working:Working:false", "done:Done:false"]);
+    expect(menu!.props.items.slice(0, 4).map((entry: { id: string; label: string; checked: boolean }) => `${entry.id}:${entry.label}:${entry.checked}`)).toEqual(["all:All:true", "blocked:Needs you:false", "working:Working:false", "done:Done:false"]);
     await act(async () => { menu!.props.items[2].run(); });
     expect(asked).toEqual(["working"]);
 
@@ -362,6 +363,57 @@ describe("InboxList", () => {
     expect(button().props["aria-label"]).toBe("Filter by state: Working");
     expect(String(button().props.className).split(" ")).toContain("is-on");
     expect(byClass(root, "inbox-item").map((node) => node.props["data-state"])).toEqual(["working"]);
+  });
+
+  describe("workspace filter", () => {
+    type Entry = { id: string; label: string; checked: boolean; heading?: string; multi?: boolean; keepOpen?: boolean; run(): void };
+    const open = async (root: ReactTestInstance): Promise<Entry[]> => {
+      await act(async () => { byClass(root, "inbox-filter-toggle")[0]!.props.onClick({ currentTarget: anchor }); });
+      return menus(root)[0]!.props.items as Entry[];
+    };
+    const workspaceItems = (items: Entry[]) => items.filter((entry) => entry.id.startsWith("workspace:"));
+
+    it("lists every workspace after the states under a By workspace heading, each one checkable and the menu left open", async () => {
+      const root = await draw(roster());
+      const items = await open(root);
+      const entries = workspaceItems(items);
+      expect(entries.map((entry) => entry.label)).toEqual(["checkout-api", "web-dashboard", "infra", "docs-site", "release"]);
+      expect(entries.map((entry) => entry.heading)).toEqual(["By workspace", undefined, undefined, undefined, undefined]);
+      expect(entries.every((entry) => entry.multi === true && entry.keepOpen === true && !entry.checked)).toBe(true);
+      expect(items.indexOf(entries[0]!)).toBe(4);
+    });
+
+    it("asks to toggle the workspace by its PC and workspace id", async () => {
+      const asked: string[] = [];
+      const root = await draw(roster(), { onWorkspace: (key) => asked.push(key) });
+      const [first] = workspaceItems(await open(root));
+      await act(async () => { first!.run(); });
+      expect(asked).toEqual(["local:w1C"]);
+    });
+
+    it("keeps only the chosen workspaces' rows, marks them and lights the button", async () => {
+      const root = await draw(roster(), { workspaces: new Set(["local:w1D", "local:w1E"]) });
+      expect(byClass(root, "inbox-item").map((node) => node.props["data-pane"]).sort()).toEqual(["w1D:p1", "w1E:p1"]);
+      const button = byClass(root, "inbox-filter-toggle")[0]!;
+      expect(button.props["aria-label"]).toBe("Filtered by workspace");
+      expect(String(button.props.className).split(" ")).toContain("is-on");
+      expect(workspaceItems(await open(root)).filter((entry) => entry.checked).map((entry) => entry.label)).toEqual(["web-dashboard", "infra"]);
+    });
+
+    it("ignores a chosen workspace that closed, so the list is not empty for good, and asks to drop it", async () => {
+      const pruned: Machine[][] = [];
+      const machines = roster();
+      const root = await draw(machines, { workspaces: new Set(["local:gone"]), onPruneWorkspaces: (left) => pruned.push([...left]) });
+      expect(byClass(root, "inbox-item").length).toBeGreaterThan(0);
+      expect(String(byClass(root, "inbox-filter-toggle")[0]!.props.className).split(" ")).not.toContain("is-on");
+      expect(pruned).toEqual([machines]);
+    });
+
+    it("names the PC in front of a workspace when two PCs show, a same label twice", async () => {
+      const root = await draw(twoPcs());
+      const labels = workspaceItems(await open(root)).map((entry) => entry.label);
+      expect(labels.filter((label) => label.endsWith("checkout-api"))).toEqual(["workstation · checkout-api", "Laptop · checkout-api"]);
+    });
   });
 
   it("says its menus are sheets at a phone's width and popovers beyond it", async () => {
