@@ -64,6 +64,9 @@ describe("attention rules", () => {
     expect(sections(groupAgentRows([row("a", "p4", "idle"), row("a", "p1", "idle")], options("wait")))).toEqual([["idle", ["a:p4", "a:p1"]]]);
     expect(sections(groupAgentRows([row("a", "p4", "idle"), row("a", "p1", "idle")], options("recent")))).toEqual([["idle", ["a:p1", "a:p4"]]]);
     expect(sections(groupAgentRows(rows, options("name")))).toEqual([["blocked", ["a:p2", "a:p3"]], ["done", ["b:p1", "a:p4"]], ["idle", ["b:p2", "a:p1"]]]);
+    const mixed = [row("a", "w", "working"), row("a", "d", "done"), row("a", "b", "blocked"), row("a", "i", "idle")];
+    expect(sections(groupAgentRows(mixed, options("wait"))).map(([group]) => group)).toEqual(["blocked", "working", "done", "idle"]);
+    expect(sections(groupAgentRows(mixed, { ...options("wait"), order: ["blocked", "done", "working", "idle"] })).map(([group]) => group)).toEqual(["blocked", "done", "working", "idle"]);
     // Activity order: blocked first, then the latest state change, then the order given
     const panes = ([["p1", "idle"], ["p2", "working"], ["p3", "blocked"], ["p4", "done"], ["p5", "idle"]] as const).map(([pane_id, agent_status]) => ({ pane_id, agent_status }));
     expect(activityOrder(panes, (pane) => pane, new Map([["p1", 5], ["p2", 1], ["p4", 9]])).map((pane) => pane.pane_id)).toEqual(["p3", "p4", "p1", "p2", "p5"]);

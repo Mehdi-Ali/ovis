@@ -179,6 +179,8 @@ export interface AgentGroupOptions<R extends AttentionRow> {
   name(row: R): string;
   /** a PC's state-change counters, as lib/sidebarActivity.tsx keeps them */
   seqs(machineId: string): ReadonlyMap<string, number>;
+  /** the groups' order, most urgent first; the Agents list keeps AGENT_GROUPS, the inbox draws its own */
+  order?: readonly AgentGroup[];
 }
 
 /**
@@ -192,10 +194,11 @@ export function groupAgentRows<R extends AttentionRow>(rows: readonly R[], optio
   const machineIndex = new Map<string, number>();
   for (const { machine } of rows) if (!machineIndex.has(machine.id)) machineIndex.set(machine.id, machineIndex.size);
   const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const order = options.order ?? AGENT_GROUPS;
   const keyOf = ({ machine, entry }: R): string => sidebarPinKey(machine.id, entry.pane.pane_id);
   const keyed = rows.map((row, index) => {
     const seq = options.seqs(row.machine.id).get(row.entry.pane.pane_id);
-    return { row, index, rank: AGENT_GROUPS.indexOf(agentGroup(options.status(row))), pc: machineIndex.get(row.machine.id)!, seq, name: options.sort === "name" ? options.name(row) : "" };
+    return { row, index, rank: order.indexOf(agentGroup(options.status(row))), pc: machineIndex.get(row.machine.id)!, seq, name: options.sort === "name" ? options.name(row) : "" };
   });
   // a row with no counter yet sorts after the dated ones, in either direction
   const bySeq = (a: number | undefined, b: number | undefined, sign: 1 | -1): number =>
@@ -216,7 +219,7 @@ export function groupAgentRows<R extends AttentionRow>(rows: readonly R[], optio
     // a helper follows the row it is nested under; any other row opens a family
     if (parent === undefined || !placed.has(parent)) familyRank = Math.min(...familyRows(nested, row, byKey).map((member) => rank.get(member)!));
     placed.add(row);
-    const group = AGENT_GROUPS[familyRank]!;
+    const group = order[familyRank]!;
     const last = groups.at(-1);
     if (last?.group === group) last.rows.push(row);
     else groups.push({ group, rows: [row] });

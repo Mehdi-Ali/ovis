@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Machine } from "../../shared/machines.ts";
 import type { AgentStatus, HerdrPane } from "../../shared/protocol.ts";
 import machinesFixture from "../../site/demo/fixtures/machines.json";
-import { heldOrder, inboxEmpty, inboxFiltered, inboxOrder, inboxSearched, inboxSinceAt, inboxStartsOpen, inboxStatus, inboxWords, questionWords } from "./agentInbox.ts";
+import { heldOrder, INBOX_GROUP_ORDER, inboxEmpty, inboxFiltered, inboxOrder, inboxSearched, inboxSinceAt, inboxStartsOpen, inboxStatus, inboxWords, questionWords } from "./agentInbox.ts";
 import type { AgentRow } from "./agentRoster.ts";
 import type { SidebarActivity } from "./sidebarActivity.tsx";
 
@@ -17,9 +17,10 @@ const ids = (rows: readonly AgentRow[]): string[] => rows.map(({ entry }) => ent
 const label = (rows: readonly AgentRow[]): string[] => rows.map(({ entry }) => (entry.pane as HerdrPane & { label?: string }).label ?? "");
 
 describe("agent inbox", () => {
-  it("orders the rows needs you, working, done, then resting", () => {
+  it("orders the rows needs you, done, working, then resting", () => {
     const states = { "w1E:p1": "blocked", "w1F:p1": "working", "w1C:p1": "done" } as const;
-    expect(ids(inboxOrder(fixture, activity(states)))).toEqual(["w1E:p1", "w1F:p1", "w1C:p1", "w1D:p1"]);
+    expect(ids(inboxOrder(fixture, activity(states)))).toEqual(["w1E:p1", "w1C:p1", "w1F:p1", "w1D:p1"]);
+    expect(INBOX_GROUP_ORDER).toEqual(["blocked", "done", "working", "idle"]);
   });
 
   describe("within a state, the Agents list's order (Settings → Within a state)", () => {

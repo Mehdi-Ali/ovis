@@ -14,6 +14,9 @@ import { sidebarPinKey } from "./sidebarPins.ts";
 export const INBOX_FILTERS = ["all", "blocked", "working", "done"] as const;
 export type InboxFilter = (typeof INBOX_FILTERS)[number];
 
+/** The inbox draws what needs the reader first, then what finished, then what runs; the sidebar keeps AGENT_GROUPS. */
+export const INBOX_GROUP_ORDER: readonly AgentGroup[] = ["blocked", "done", "working", "idle"];
+
 export function inboxKey(row: AgentRow): string {
   return sidebarPinKey(row.machine.id, row.entry.pane.pane_id);
 }
@@ -24,7 +27,7 @@ export function inboxStatus(row: AgentRow, activity: SidebarActivity): AgentStat
 
 export function inboxOrder(machines: readonly Machine[], activity: SidebarActivity, { sort = "wait", name = () => "" }: { sort?: AgentGroupSort; name?: (row: AgentRow) => string } = {}): AgentRow[] {
   const rows = agentRoster(machines, { byActivity: false, seqs: activity.seqs, pinned: [] }).rest;
-  return groupAgentRows(rows, { sort, status: (row) => inboxStatus(row, activity), name, seqs: activity.seqs })
+  return groupAgentRows(rows, { sort, status: (row) => inboxStatus(row, activity), name, seqs: activity.seqs, order: INBOX_GROUP_ORDER })
     .flatMap((group) => group.rows);
 }
 
