@@ -371,7 +371,7 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
       </div>}
       {addMenu !== null && offerNew && <RowMenu anchor={addMenu} title={t("Add")} onClose={() => setAddMenu(null)}
         items={[
-          ...(canStartSession ? [{ id: "new-session", label: t("New session"), icon: Terminal, run: () => {
+          ...(canStartSession ? [{ id: "new-session", label: t("New tab"), icon: Terminal, run: () => {
             setAddMenu(null);
             if (connected.length > 1) setPcMenu({ anchor: addMenu, then: "session" });
             else chooseSession(addMenu, connected[0]!.id);
@@ -382,13 +382,13 @@ export function InboxList({ ref, machines, activity, watching, wide, filter, onF
             else startWorkspace(connected[0]!.id);
           } },
         ]} />}
-      {pcMenu !== null && offerNew && connected.length > 1 && <RowMenu anchor={pcMenu.anchor} title={pcMenu.then === "session" ? t("New session") : t("New workspace")} onClose={() => setPcMenu(null)}
+      {pcMenu !== null && offerNew && connected.length > 1 && <RowMenu anchor={pcMenu.anchor} title={pcMenu.then === "session" ? t("New tab") : t("New workspace")} onClose={() => setPcMenu(null)}
         items={connected.filter((machine) => pcMenu.then === "workspace" || (machine.snapshot?.workspaces.length ?? 0) > 0).map((machine) => ({ id: machine.id, label: machine.name, icon: Monitor, run: () => {
           setPcMenu(null);
           if (pcMenu.then === "session") chooseSession(pcMenu.anchor, machine.id);
           else startWorkspace(machine.id);
         } }))} />}
-      {sessionMenu !== null && offerNew && sessionMachine !== undefined && <RowMenu anchor={sessionMenu.anchor} title={t("New session")} subtitle={connected.length > 1 ? sessionMachine.name : undefined} onClose={() => setSessionMenu(null)}
+      {sessionMenu !== null && offerNew && sessionMachine !== undefined && <RowMenu anchor={sessionMenu.anchor} title={t("New tab")} subtitle={connected.length > 1 ? sessionMachine.name : undefined} onClose={() => setSessionMenu(null)}
         items={sessionWorkspaces.map((workspace) => ({ id: workspace.workspace_id, label: workspace.label, icon: Folder, run: () => {
           setSessionMenu(null);
           onNewSession(sessionMachine.id, workspace.workspace_id);

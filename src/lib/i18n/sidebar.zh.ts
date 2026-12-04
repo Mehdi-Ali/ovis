@@ -44,7 +44,6 @@ export const SIDEBAR_ZH: Record<string, string> = {
   "Filter by state": "按状态筛选",
   "Search agents": "搜索 Agent",
   "Filter by state: {state}": "按状态筛选：{state}",
-  "New session": "新建会话",
   "By workspace": "按工作区",
   "Filtered by workspace": "已按工作区筛选",
   "Expand worktrees of {name}": "展开 {name} 的工作树",

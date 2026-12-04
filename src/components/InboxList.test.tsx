@@ -597,12 +597,12 @@ describe("InboxList", () => {
     const pick = (id: string) => act(async () => { entries().find((entry) => entry.id === id)!.run(); });
     const ids_ = () => entries().map((entry) => `${entry.id}:${entry.label}`);
 
-    it("offers New session and New workspace behind one button, and none to a watching device", async () => {
+    it("offers New tab and New workspace behind one button, and none to a watching device", async () => {
       current = await draw(roster());
       expect(byClass(current, "inbox-add")[0]!.props["aria-label"]).toBe("Add");
       await add(current);
       expect(open().props.title).toBe("Add");
-      expect(ids_()).toEqual(["new-session:New session", "new-workspace:New workspace"]);
+      expect(ids_()).toEqual(["new-session:New tab", "new-workspace:New workspace"]);
       await act(async () => { renderer?.unmount(); });
       expect(byClass(await draw(roster(), { watching: true }), "inbox-add").length).toBe(0);
     });
@@ -636,19 +636,19 @@ describe("InboxList", () => {
       expect(menus(current).length).toBe(0);
     });
 
-    it("lists the PC's workspaces after New session and starts a session in the one picked", async () => {
+    it("lists the PC's workspaces after New tab and starts a session in the one picked", async () => {
       const asked: string[] = [];
       current = await draw(roster(), { onNewSession: (machineId, workspaceId) => asked.push(`${machineId}/${workspaceId}`) });
       await add(current);
       await pick("new-session");
-      expect(open().props.title).toBe("New session");
+      expect(open().props.title).toBe("New tab");
       expect(ids_()).toEqual(["w1C:checkout-api", "w1D:web-dashboard", "w1E:infra", "w1F:docs-site", "w1G:release"]);
       expect(asked).toEqual([]);
       await pick("w1E");
       expect(asked).toEqual(["local/w1E"]);
     });
 
-    it("asks which PC first after New session when two are connected, then lists that PC's workspaces", async () => {
+    it("asks which PC first after New tab when two are connected, then lists that PC's workspaces", async () => {
       const asked: string[] = [];
       current = await draw(twoPcs(), { onNewSession: (machineId, workspaceId) => asked.push(`${machineId}/${workspaceId}`) });
       await add(current);
@@ -660,7 +660,7 @@ describe("InboxList", () => {
       expect(asked).toEqual(["laptop/w1C"]);
     });
 
-    it("leaves New session out when no connected PC has a workspace", async () => {
+    it("leaves New tab out when no connected PC has a workspace", async () => {
       const bare = roster().map((machine) => ({ ...machine, snapshot: machine.snapshot && { ...machine.snapshot, workspaces: [], tabs: [], panes: [] } }));
       current = await draw(bare);
       await add(current);

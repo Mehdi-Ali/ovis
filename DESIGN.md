@@ -2791,7 +2791,7 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   before the state's mark. Rows draw in the order needs you, done, working, ready (the sidebar keeps
   its own order). The filter menu adds a By workspace section of checkable items, one per workspace
   by PC and workspace, narrowing the list; a workspace that closes drops out of the choice. The round
-  button is Add: New session (pick the PC when several, then a workspace; it opens the New tab
+  button is Add: New tab (pick the PC when several, then a workspace; it opens the New tab
   dialog) or New workspace. The design follows the Codex and Claude apps' session lists, where a
   row names the place it runs in; the workspace filter and the Add menu are Ovis's own.
 

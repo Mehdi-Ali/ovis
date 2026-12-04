@@ -44,7 +44,6 @@ export const SIDEBAR_KO: Record<string, string> = {
   "Filter by state": "상태로 거르기",
   "Search agents": "에이전트 검색",
   "Filter by state: {state}": "상태로 거르기: {state}",
-  "New session": "새 세션",
   "By workspace": "워크스페이스별",
   "Filtered by workspace": "워크스페이스로 거름",
   "Expand worktrees of {name}": "{name}의 워크트리 펼치기",
