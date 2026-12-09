@@ -150,6 +150,10 @@ export type ParsedPrompt = InteractivePrompt & {
   lettaTab?: string;
   lettaTabs?: string[];
   menuLabels: string[];
+  /** where the cursor stands on the "Chat about this" row (Claude's question): past `menuLabels` when the preview layout draws it unnumbered under the options */
+  chatMenuIndex?: number;
+  /** a preview question's note editor is open: Enter there submits no option, so a pick leaves it with Esc first */
+  notesEditing?: true;
   selectedIndex: number;
   checkedOptionIndices: number[];
   customMenuIndex: number | null;
@@ -359,6 +363,9 @@ export function publicPrompt(parsed: ParsedPrompt): InteractivePrompt {
     ...(parsed.own_text ? { own_text: parsed.own_text } : {}),
     ...(parsed.screen_words ? { screen_words: parsed.screen_words } : {}),
     ...(parsed.option_preview ? { option_preview: parsed.option_preview } : {}),
+    ...(parsed.accepts_notes ? { accepts_notes: true as const } : {}),
+    ...(parsed.notes ? { notes: parsed.notes } : {}),
+    ...(parsed.chatMenuIndex !== undefined ? { can_chat_about: true as const } : {}),
   };
   parsedByPublicPrompt.set(prompt, parsed);
   return prompt;

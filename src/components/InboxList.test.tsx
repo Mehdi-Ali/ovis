@@ -280,9 +280,13 @@ describe("InboxList", () => {
     expect(words(root, "w1C:p1", "laptop")).toEqual(["Laptop · Working"]);
   });
 
-  it("draws a PC that is away as disabled rows that say Offline, with no mark, and open nothing", async () => {
+  it("draws no rows for a PC that is disconnected or in error", async () => {
+    for (const state of ["disconnected", "error"] as const) expect(byClass(await draw(roster(undefined, state)), "inbox-item")).toEqual([]);
+  });
+
+  it("draws a PC that is reconnecting as disabled rows that say Offline, with no mark, and open nothing", async () => {
     const opened: string[] = [];
-    const root = await draw(roster(undefined, "disconnected"), { onOpen: (machineId, paneId) => opened.push(`${machineId}/${paneId}`) });
+    const root = await draw(roster(undefined, "reconnecting"), { onOpen: (machineId, paneId) => opened.push(`${machineId}/${paneId}`) });
     const items = byClass(root, "inbox-item");
     expect(items.length).toBeGreaterThan(0);
     for (const node of items) {
@@ -298,8 +302,8 @@ describe("InboxList", () => {
     expect(byClass(root, "inbox-add").length).toBe(0);
   });
 
-  it("says Offline after the name of a PC that is away when several PCs are shown", async () => {
-    const root = await draw(twoPcs("disconnected"));
+  it("says Offline after the name of a PC that is reconnecting when several PCs are shown", async () => {
+    const root = await draw(twoPcs("reconnecting"));
     expect(words(root, "w1D:p1", "laptop")).toEqual(["Laptop · Offline"]);
   });
 

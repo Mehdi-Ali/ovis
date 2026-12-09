@@ -19,8 +19,17 @@ export interface AgentRosterOptions {
   pinned: readonly string[];
 }
 
+/**
+ * A PC that is disconnected or in error has no live agents: its saved snapshot's rows are dropped so the agent list
+ * shows only agents that can be opened. A PC that is connecting or reconnecting keeps its rows, so a brief drop does
+ * not make the list jump.
+ */
+export function agentsShown(machine: Machine): boolean {
+  return machine.state !== "disconnected" && machine.state !== "error";
+}
+
 export function agentRoster(machines: readonly Machine[], options: AgentRosterOptions): { pinned: AgentRow[]; rest: AgentRow[] } {
-  const rows = machines.flatMap((machine) => {
+  const rows = machines.filter(agentsShown).flatMap((machine) => {
     const agents = sidebarAgents(machine.snapshot);
     return nestHelpers(options.byActivity ? activityOrder(agents, (entry) => entry.pane, options.seqs(machine.id)) : agents).map((entry): AgentRow => ({ machine, entry }));
   });

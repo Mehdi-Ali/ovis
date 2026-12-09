@@ -292,12 +292,11 @@ describe("AgentSidebar phone sheet live row", () => {
   }
 
   for (const state of ["disconnected", "error"] as const) {
-    it(`closes the sheet when its PC enters ${state} with a cached roster`, async () => {
-      const { mounted, row, update } = await open();
+    it(`closes the sheet and hides the row when its PC enters ${state} with a cached roster`, async () => {
+      const { mounted, update } = await open();
       await update(roster().map((machine) => ({ ...machine, state })));
-      expect(row().findByProps({ className: "agent-select agent-row" }).props.disabled).toBe(true);
+      expect(mounted.root.findAllByProps({ className: "agent-select agent-row" })).toHaveLength(0);
       expect(mounted.root.findAllByProps({ role: "dialog" })).toHaveLength(0);
-      expect(row().findByProps({ className: "sidebar-row-action row-menu-toggle" }).props["aria-expanded"]).toBe(false);
     });
   }
 

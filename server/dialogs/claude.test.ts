@@ -726,3 +726,219 @@ Esc to cancel · Tab to amend · ctrl+e to explain
     expect(answerKeys(approval, { option_index: 2 })).toEqual([{ keys: ["down"] }, { keys: ["down"] }, { keys: ["enter"] }]);
   });
 });
+
+/** Claude Code 2.1.332's answer review, which no longer prints "Ready to submit your answers?" (captured live, 57 columns) */
+const REVIEW_2_1_332 = `─────────────────────────────────────────────────────────
+←  ☒ Color  ☒ Size  ✔ Submit  →
+
+Review your answers
+
+ ● Which color?
+   → Red
+ ● Which size?
+   → Small
+
+❯ 1. Submit answers
+  2. Cancel
+`;
+
+describe("Claude Code 2.1.332's answer review", () => {
+  for (const [name, screen] of [
+    ["plain", REVIEW_2_1_332],
+    ["with colors", REVIEW_2_1_332.replace("Review your answers", "\x1b[1mReview your answers\x1b[22m").replace("❯ 1. Submit answers", "\x1b[38;5;153m❯ 1. Submit answers\x1b[39m")],
+  ] as const) {
+    test(`reads the card without a question line (${name})`, () => {
+      const review = parseInteractivePrompt("claude", screen);
+      expect(review).toMatchObject({ kind: "menu", title: "Review your answers", question: "Ready to submit your answers?", custom_option_index: null });
+      expect(review?.answers).toEqual([
+        { question: "Which color?", answer: "Red" },
+        { question: "Which size?", answer: "Small" },
+      ]);
+      expect(review?.options.map((option) => option.label)).toEqual(["Submit answers", "Cancel"]);
+      expect(answerKeys(review!, { option_index: 0 })).toEqual([{ keys: ["enter"] }]);
+      expect(answerKeys(review!, { option_index: 1 })).toEqual([{ keys: ["down"] }, { keys: ["enter"] }]);
+    });
+  }
+
+  test("reads a review cut off at the top", () => {
+    const cut = " ● Which size?\n   → Small\n\n❯ 1. Submit answers\n  2. Cancel\n";
+    const review = parseInteractivePrompt("claude", cut);
+    expect(review).toMatchObject({ kind: "menu", title: "Review your answers" });
+    expect(review?.options.map((option) => option.label)).toEqual(["Submit answers", "Cancel"]);
+  });
+
+  test("ignores a lone Submit answers row with no review above it", () => {
+    expect(parseInteractivePrompt("claude", "Some notes\n\n❯ 1. Submit answers\n  2. Cancel\n")).toBeNull();
+  });
+});
+
+/** Claude Code 2.1.332's questions (captured live, 57 columns): B has the tab bar, a typed-answer row and a numbered Chat about this; C is a preview question, its Chat about this unnumbered under the rule */
+const QUESTION_B = `─────────────────────────────────────────────────────────
+←  ☐ Color  ☐ Size  ✔ Submit  →
+
+Which color?
+
+❯ 1. Red
+     Choose red.
+  2. Blue
+     Choose blue.
+  3. Type something.
+─────────────────────────────────────────────────────────
+  4. Chat about this
+
+Enter to select · Tab/Arrow keys to navigate · Esc to
+cancel
+`;
+
+const QUESTION_C = `─────────────────────────────────────────────────────────
+ ☐ Layout
+
+Pick a layout?
+
+❯ 1. A                          ┌─────────────────────┐
+  2. B                          │ +-----------------+ │
+                                │ | Header          | │
+                                │ +-----------------+ │
+                                │ | Body            | │
+                                │ +-----------------+ │
+                                └─────────────────────┘
+
+                                Notes: press n to add
+                                       notes
+
+─────────────────────────────────────────────────────────
+  Chat about this
+
+Enter to select · ↑/↓ to navigate · n to add notes · Esc
+to cancel
+`;
+
+describe("Chat about this on a Claude question", () => {
+  test("goes down to the numbered row under the typed answer, then Enter (fixture B)", () => {
+    const card = parseInteractivePrompt("claude", QUESTION_B)!;
+    expect(card).toMatchObject({ kind: "question", can_chat_about: true });
+    expect(answerKeys(card, { chat_about: true })).toEqual([{ keys: ["down"] }, { keys: ["down"] }, { keys: ["down"] }, { keys: ["enter"] }]);
+  });
+
+  test("goes down past the last option to the unnumbered row of a preview question (fixture C)", () => {
+    const card = parseInteractivePrompt("claude", QUESTION_C)!;
+    expect(card).toMatchObject({ kind: "question", can_chat_about: true });
+    expect(card.options.map((option) => option.label)).toEqual(["A", "B"]);
+    expect(answerKeys(card, { chat_about: true })).toEqual([{ keys: ["down"] }, { keys: ["down"] }, { keys: ["enter"] }]);
+  });
+
+  test("starts from the row the cursor stands on", () => {
+    const second = QUESTION_B.replace("❯ 1. Red", "  1. Red").replace("  2. Blue", "❯ 2. Blue");
+    expect(answerKeys(parseInteractivePrompt("claude", second)!, { chat_about: true })).toEqual([{ keys: ["down"] }, { keys: ["down"] }, { keys: ["enter"] }]);
+    const last = QUESTION_C.replace("❯ 1. A", "  1. A").replace("  2. B ", "❯ 2. B ");
+    expect(answerKeys(parseInteractivePrompt("claude", last)!, { chat_about: true })).toEqual([{ keys: ["down"] }, { keys: ["enter"] }]);
+  });
+
+  test("takes no other answer field", () => {
+    const card = parseInteractivePrompt("claude", QUESTION_B)!;
+    expect(() => answerKeys(card, { chat_about: true, option_index: 0 })).toThrow();
+    expect(() => answerKeys(card, { chat_about: true, custom_text: "x" })).toThrow();
+    expect(() => answerKeys(card, { chat_about: true, dismiss: true })).toThrow();
+    expect(() => answerKeys(card, { chat_about: false })).toThrow();
+  });
+
+  test("is refused on every card that is not a Claude question", () => {
+    const approval = parseInteractivePrompt("claude", `
+Bash command
+
+  curl -I https://example.com
+  Fetch HTTP headers.
+
+This command requires approval
+
+Do you want to proceed?
+❯ 1. Yes
+  2. Yes, and don’t ask again for: curl *
+  3. No
+
+Esc to cancel · Tab to amend · ctrl+e to explain
+`)!;
+    expect(approval.can_chat_about).toBeUndefined();
+    expect(() => answerKeys(approval, { chat_about: true })).toThrow();
+    const review = parseInteractivePrompt("claude", REVIEW_2_1_332)!;
+    expect(review.can_chat_about).toBeUndefined();
+    expect(() => answerKeys(review, { chat_about: true })).toThrow();
+    const codex = parseInteractivePrompt("codex", `
+  Would you like to run the following command?
+
+  $ git status
+
+› 1. Yes, proceed (y)
+  2. No, and tell Codex what to do differently (esc)
+`);
+    if (codex !== null) expect(() => answerKeys(codex, { chat_about: true })).toThrow();
+  });
+});
+
+describe("Notes on a Claude preview question", () => {
+  const HINT = "Enter to select · ↑/↓ to navigate · n to add notes · Esc\nto cancel";
+  const EDITING_HINT = "Enter to select · ↑/↓ to navigate · n to add notes · ctrl+g\nto edit in Notepad · Esc to cancel";
+  const NOTES_ROW = "                                Notes: press n to add\n                                       notes";
+  const withNotes = (rows: string, hint = HINT): string => QUESTION_C.replace(NOTES_ROW, rows).replace(HINT, hint);
+  const OPTION_B = (screen: string): string => screen.replace("❯ 1. A ", "  1. A ").replace("  2. B ", "❯ 2. B ");
+
+  test("takes a note, and the box's wrapped placeholder is no option's description", () => {
+    const card = parseInteractivePrompt("claude", QUESTION_C)!;
+    expect(card.accepts_notes).toBe(true);
+    expect(card.notes).toBeUndefined();
+    expect(card.options).toEqual([{ label: "A", description: null }, { label: "B", description: null }]);
+    expect(parseInteractivePrompt("claude", QUESTION_B)!.accepts_notes).toBeUndefined();
+  });
+
+  test("types the note first, leaves the editor with Esc, then picks (n, text, Esc, move, Enter)", () => {
+    const card = parseInteractivePrompt("claude", QUESTION_C)!;
+    expect(answerKeys(card, { option_index: 1, notes_text: "  taller  " })).toEqual([
+      { text: "n" }, { text: "taller" }, { keys: ["esc"] }, { keys: ["down"] }, { keys: ["enter"] },
+    ]);
+    expect(answerKeys(card, { option_index: 0, notes_text: "wider" })).toEqual([{ text: "n" }, { text: "wider" }, { keys: ["esc"] }, { keys: ["enter"] }]);
+  });
+
+  test("still reads the card, its note and its option rows while a note is typed or being edited", () => {
+    const typed = parseInteractivePrompt("claude", withNotes("                                Notes: taller"))!;
+    expect(typed).toMatchObject({ kind: "question", accepts_notes: true, notes: "taller" });
+    expect(typed.options).toEqual([{ label: "A", description: null }, { label: "B", description: null }]);
+    const plain = parseInteractivePrompt("claude", QUESTION_C)!;
+    // the note is no part of the card's identity: the same card gains a note in the terminal
+    expect(typed.id).toBe(plain.id);
+    const wrapped = parseInteractivePrompt("claude", withNotes("                                Notes: a much taller layout\n                                       please"))!;
+    expect(wrapped.notes).toBe("a much taller layout please");
+    expect(wrapped.options[1]).toEqual({ label: "B", description: null });
+    const editing = parseInteractivePrompt("claude", withNotes("                                Notes: Add notes on this d…", EDITING_HINT))!;
+    expect(editing).toMatchObject({ kind: "question", accepts_notes: true });
+    expect(editing.notes).toBeUndefined();
+    const editingTyped = parseInteractivePrompt("claude", withNotes("                                Notes: taller", EDITING_HINT))!;
+    expect(editingTyped.notes).toBe("taller");
+  });
+
+  test("an open editor is left with Esc before any pick, and its own n is not typed again", () => {
+    const editing = parseInteractivePrompt("claude", withNotes("                                Notes: taller", EDITING_HINT))!;
+    expect(answerKeys(editing, { option_index: 1 })).toEqual([{ keys: ["esc"] }, { keys: ["down"] }, { keys: ["enter"] }]);
+    expect(answerKeys(editing, { option_index: 1, notes_text: "and wider" })).toEqual([{ text: "and wider" }, { keys: ["esc"] }, { keys: ["down"] }, { keys: ["enter"] }]);
+    expect(answerKeys(editing, { chat_about: true })).toEqual([{ keys: ["esc"] }, { keys: ["down"] }, { keys: ["down"] }, { keys: ["enter"] }]);
+  });
+
+  test("picks from the row the cursor stands on", () => {
+    const card = parseInteractivePrompt("claude", OPTION_B(withNotes("                                Notes: taller")))!;
+    expect(answerKeys(card, { option_index: 0, notes_text: "x" })).toEqual([{ text: "n" }, { text: "x" }, { keys: ["esc"] }, { keys: ["up"] }, { keys: ["enter"] }]);
+  });
+
+  test("is refused off a preview question, without an option, or as anything but one plain line", () => {
+    const card = parseInteractivePrompt("claude", QUESTION_C)!;
+    expect(() => answerKeys(parseInteractivePrompt("claude", QUESTION_B)!, { option_index: 0, notes_text: "x" })).toThrow();
+    expect(() => answerKeys(parseInteractivePrompt("claude", REVIEW_2_1_332)!, { option_index: 0, notes_text: "x" })).toThrow();
+    expect(() => answerKeys(card, { notes_text: "x" })).toThrow();
+    expect(() => answerKeys(card, { option_index: 5, notes_text: "x" })).toThrow();
+    expect(() => answerKeys(card, { option_index: 0, notes_text: "   " })).toThrow();
+    expect(() => answerKeys(card, { option_index: 0, notes_text: "two\nlines" })).toThrow();
+    expect(() => answerKeys(card, { option_index: 0, notes_text: "esc\u001b" })).toThrow();
+    expect(() => answerKeys(card, { option_index: 0, notes_text: "x".repeat(2001) })).toThrow();
+    expect(() => answerKeys(card, { option_index: 0, notes_text: "x", custom_text: "y" })).toThrow();
+    expect(() => answerKeys(card, { notes_text: "x", chat_about: true })).toThrow();
+    expect(answerKeys(card, { option_index: 0, notes_text: "x".repeat(2000) })).toHaveLength(4);
+  });
+});
