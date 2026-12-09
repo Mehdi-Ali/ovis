@@ -165,12 +165,25 @@ export function pinnedGroupIds<W>(groups: readonly WorkspaceGroup<W>[], pinnedId
     : group.children.map(idOf).filter((id) => pinnedSet.has(id))));
 }
 
-export function splitPinnedRows<T>(rows: readonly T[], keys: readonly string[], keyOf: (row: T) => string): { pinned: T[]; rest: T[] } {
+/** panes with exactly one of these titles are always pinned, whatever their pane id, with no stored key */
+export const ALWAYS_PINNED_TITLES: readonly string[] = ["Conductor"];
+
+export function isAlwaysPinnedTitle(title: string | null | undefined): boolean {
+  return title !== null && title !== undefined && ALWAYS_PINNED_TITLES.includes(title);
+}
+
+/**
+ * Rows whose key is pinned, in pin order; with `titlesOf`, rows with an always-pinned title stand first
+ * of them, pinned or not.
+ */
+export function splitPinnedRows<T>(rows: readonly T[], keys: readonly string[], keyOf: (row: T) => string, titlesOf?: (row: T) => readonly (string | null | undefined)[]): { pinned: T[]; rest: T[] } {
+  const always = (row: T): boolean => titlesOf !== undefined && titlesOf(row).some(isAlwaysPinnedTitle);
   const byKey = new Map(rows.map((row) => [keyOf(row), row]));
-  const pinned = keys.flatMap((key) => {
+  const stored = keys.flatMap((key) => {
     const row = byKey.get(key);
     return row === undefined ? [] : [row];
   });
+  const pinned = [...rows.filter(always), ...stored.filter((row) => !always(row))];
   const pinnedKeys = new Set(pinned.map(keyOf));
   return { pinned, rest: rows.filter((row) => !pinnedKeys.has(keyOf(row))) };
 }
