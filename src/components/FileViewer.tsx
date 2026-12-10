@@ -48,6 +48,7 @@ import { useResourceUrl, useResourceUrlState } from "../lib/useResourceUrl.ts";
 import { RelayResourceTooLargeError } from "../lib/relay/resources.ts";
 import { fileFailure, fileFailureText, type FileFailure } from "../lib/fileFailure.ts";
 import { ExternalLink } from "../lib/externalLink.ts";
+import { PinDocButton } from "./PinnedDocs.tsx"; // local patch: pinned docs
 
 type Preview = { status: "none" | "pending" | "failed" } | { status: "ready"; blocks: MarkdownBlock[] };
 
@@ -559,6 +560,8 @@ export function FileViewer({ path: asked, paneId, onClose, onOpen, keyboardActiv
     {!page && !appWindow && <ExternalLink kind="ovis" referrer className="icon-button file-viewer-action file-viewer-wide" href={newTabSrc ?? undefined} aria-label={t("Open in a new tab")} title={t("Open in a new tab")}><ExternalLinkIcon aria-hidden="true" /></ExternalLink>}
     {(page || markdown) && !appWindow && <ExternalLink kind="ovis" referrer className="icon-button file-viewer-action file-viewer-wide" href={rawSrc ?? undefined} aria-label={t("Open raw file")} title={t("Open raw file")}><Code aria-hidden="true" /></ExternalLink>}
     {!page && appWindow && <CopyLinkButton href={newTabHref} />}
+    {/* local patch: pin this file to the chat it was opened from */}
+    {!page && info !== null && <PinDocButton paneId={paneId} path={info.path} />}
     <a className="icon-button file-viewer-action file-viewer-wide" href={downloadHref ?? undefined} download={info?.name ?? true} aria-label={t("Download")} title={t("Download")}><Download aria-hidden="true" /></a>
     {canEdit && !markdown && !editing && <button type="button" className="icon-button file-viewer-action" aria-label={t("Edit file")} title={t("Edit file")} onClick={() => setEditing(true)}><Pencil aria-hidden="true" /></button>}
     {/* while editing it stays in its place, greyed out: what it copies is the file on disk */}
@@ -570,6 +573,7 @@ export function FileViewer({ path: asked, paneId, onClose, onOpen, keyboardActiv
         {!page && !appWindow && <ExternalLink kind="ovis" referrer role="menuitem" className="file-viewer-more-item" href={newTabSrc ?? undefined} onClick={() => closeMore(true)}><ExternalLinkIcon aria-hidden="true" />{t("Open in a new tab")}</ExternalLink>}
         {(page || markdown) && !appWindow && <ExternalLink kind="ovis" referrer role="menuitem" className="file-viewer-more-item" href={rawSrc ?? undefined} onClick={() => closeMore(true)}><Code aria-hidden="true" />{t("Open raw file")}</ExternalLink>}
         {!page && appWindow && <CopyLinkButton href={newTabHref} menuItem onDone={() => closeMore(true)} />}
+        {!page && info !== null && <PinDocButton paneId={paneId} path={info.path} menuItem onDone={() => closeMore(true)} />}
         <a role="menuitem" className="file-viewer-more-item" href={downloadHref ?? undefined} download={info?.name ?? true} onClick={() => closeMore(true)}><Download aria-hidden="true" />{t("Download")}</a>
       </div>}
     </div>}

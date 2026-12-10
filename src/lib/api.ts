@@ -164,6 +164,22 @@ export function fetchConductorDashboard(signal?: AbortSignal): Promise<import(".
   return getJson("/api/conductor-dashboard", signal === undefined ? { cache: "no-store" } : { signal, cache: "no-store" });
 }
 
+// local patch: docs pinned to an agent's chat (shared/pinned-docs.ts); this PC's panes only
+type PinnedDocsAnswer = import("../../shared/pinned-docs.ts").PinnedDocsResponse;
+const pinnedDocsUrl = (pane: string, path?: string): string => `/api/pinned-docs?pane=${encodeURIComponent(pane)}${path === undefined ? "" : `&path=${encodeURIComponent(path)}`}`;
+
+export function fetchPinnedDocs(pane: string, signal?: AbortSignal): Promise<PinnedDocsAnswer> {
+  return getJson(pinnedDocsUrl(pane), signal === undefined ? { cache: "no-store" } : { signal, cache: "no-store" });
+}
+
+export async function pinDoc(pane: string, path: string, title?: string): Promise<PinnedDocsAnswer> {
+  return await (await sendJson("/api/pinned-docs", "POST", { pane, path, ...(title === undefined ? {} : { title }) })).json() as PinnedDocsAnswer;
+}
+
+export async function unpinDoc(pane: string, path: string): Promise<PinnedDocsAnswer> {
+  return await (await sendJson(pinnedDocsUrl(pane, path), "DELETE", {})).json() as PinnedDocsAnswer;
+}
+
 export async function removeUsageAccount(account: string): Promise<void> {
   await sendJson("/api/usage/accounts", "DELETE", { account } satisfies UsageAccountRemoval);
 }

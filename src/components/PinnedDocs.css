@@ -1,0 +1,126 @@
+/* Fork code, local patch: the docs pinned to a chat, one line of chips above its transcript. */
+.pinned-docs {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  /* a phone's header lies over the top of the chat: the row starts under it */
+  margin-top: var(--header-over, 0px);
+  padding: var(--space-1) var(--space-3);
+  border-bottom: var(--hairline) solid var(--border);
+  background: var(--bg-elevated);
+  font-size: var(--fs-xs);
+}
+
+/* the transcript under the row starts at the row, not under the header the row already cleared */
+.pinned-docs + .chat-frame-body {
+  --header-over: 0px;
+}
+
+.pinned-docs-mark {
+  flex: 0 0 auto;
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+  color: var(--text-dim);
+}
+
+.pinned-docs-list {
+  display: flex;
+  flex: 1 1 auto;
+  gap: var(--space-1-5);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-half) 0;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.pinned-doc {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: stretch;
+  max-width: min(18rem, 70vw);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.pinned-doc-open,
+.pinned-doc-unpin {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--pointer-target) + var(--space-half));
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pinned-doc-open {
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: 0 var(--space-2) 0 var(--space-2-5);
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+/* a chip that cannot be unpinned is one button: both its ends are round */
+.pinned-doc-open:last-child {
+  padding-right: var(--space-2-5);
+  border-radius: var(--radius-pill);
+}
+
+.pinned-doc-open:disabled {
+  cursor: default;
+}
+
+.pinned-doc-open svg,
+.pinned-doc-unpin svg {
+  flex: 0 0 auto;
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.pinned-doc-open svg {
+  color: var(--text-dim);
+}
+
+.pinned-doc-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pinned-doc-unpin {
+  justify-content: center;
+  min-width: var(--pointer-target);
+  padding: 0 var(--space-1-5) 0 var(--space-1);
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+  color: var(--text-dim);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pinned-doc-open:hover:not(:disabled),
+  .pinned-doc-unpin:hover {
+    background: var(--bg-hover);
+    color: var(--text);
+  }
+}
+
+/* a finger: taller chips and a wider unpin, still one line */
+@media (any-pointer: coarse) {
+  .pinned-doc-open,
+  .pinned-doc-unpin {
+    min-height: var(--control-h);
+  }
+
+  .pinned-doc-unpin {
+    min-width: var(--control-h);
+  }
+}
