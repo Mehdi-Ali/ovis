@@ -15,6 +15,7 @@ import { bindScope, cameThroughProxy, decideAccess, decideMachineAccess, forward
 import { type DeviceStore, handleDeviceRequest, newStreamKey, streamCookie, streamKeys, type DeviceMatch } from "./devices.ts";
 import { handlePreferencesRequest, type PreferenceStore } from "./preferences.ts";
 import { handleSeenRequest, type SeenStore } from "./seen.ts";
+import { handlePinnedDocsRequest, type PinnedDocsStore } from "./pinned-docs.ts";
 import { remoteAccess } from "./tailscale.ts";
 import { badRequest, errorResponse, jsonResponse, setRequestRoute, wordedHeaders, wordHerdrFailures } from "./http.ts";
 import { requestOrigin, serveStatic } from "./static.ts";
@@ -135,6 +136,7 @@ export interface RequestServices {
   readonly browserSnapshot: <S extends SessionSnapshot>(snapshot: S) => S;
   readonly core: ReturnType<typeof createCore>;
   readonly seen: SeenStore;
+  readonly pinnedDocs: PinnedDocsStore;
   readonly piReader: PiSessionReader;
   readonly orderSequence: OrderSequence;
   readonly clientConnectionLog: ClientConnectionLog;
@@ -885,6 +887,9 @@ export async function handleRequest(request: Request, ctx: ServerContext): Promi
   // local patch: Conductor dashboard, inert unless OVIS_CONDUCTOR_COLLECTOR is set
   const conductorResponse = await handleConductorDashboardRequest(request, pathname, readOnly, { snapshot: clientSnapshot, usage: ctx.services.usageAccounts });
   if (conductorResponse) return conductorResponse;
+  // local patch: docs pinned to an agent's chat
+  const pinnedDocsResponse = await handlePinnedDocsRequest(request, url, readOnly, { store: ctx.services.pinnedDocs, panes: async () => new Set((await clientSnapshot()).panes.map((pane) => pane.pane_id)) });
+  if (pinnedDocsResponse) return pinnedDocsResponse;
 
   const installResponse = await agentInstaller.handle(request, pathname);
   if (installResponse) return installResponse;
