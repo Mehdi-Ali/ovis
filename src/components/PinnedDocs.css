@@ -7,15 +7,15 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  /* a phone's header lies over the top of the chat: the row starts under it */
-  margin-top: var(--header-over, 0px);
   padding: var(--space-1) var(--space-3);
   border-bottom: var(--hairline) solid var(--border);
   background: var(--bg-elevated);
   font-size: var(--fs-xs);
 }
 
-/* the transcript under the row starts at the row, not under the header the row already cleared */
+/* Where a header lies over the top of the chat (a phone, the inbox mode), the chat's box already
+   starts below it and only the transcript reaches up under it (--header-over). With the row
+   between them the transcript starts at the row instead, or it would show again above the row. */
 .pinned-docs + .chat-frame-body {
   --header-over: 0px;
 }

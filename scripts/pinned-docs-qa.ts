@@ -79,6 +79,19 @@ try {
       return hit !== null && button.contains(hit);
     });
     assert.ok(onTop, "the first chip is not covered");
+    // where a header lies over the chat (--header-over), the row stays at the top of the chat's box and the
+    // transcript starts at the row: no gap above the row, nothing of the transcript above it
+    const stacked = await page.evaluate(() => {
+      const app = document.querySelector<HTMLElement>(".app")!;
+      app.style.setProperty("--header-over", "48px");
+      const top = (selector: string) => document.querySelector(selector)!.getBoundingClientRect().top;
+      const rowBox = document.querySelector(".pinned-docs")!.getBoundingClientRect();
+      const measured = { gap: rowBox.top - top(".chat-frame"), under: top(".chat-frame-body .chat-view, .chat-frame-body [role=log]") - rowBox.bottom };
+      app.style.removeProperty("--header-over");
+      return measured;
+    });
+    assert.ok(Math.abs(stacked.gap) < 1, `no gap above the row under a header that overlays the chat (${stacked.gap}px)`);
+    assert.ok(Math.abs(stacked.under) < 1, `the transcript starts at the row (${stacked.under}px)`);
     // the long title is cut, not wrapped, and the list scrolls sideways when it must
     const second = (await chips.nth(1).boundingBox())!;
     assert.ok(second.height <= box.height, "a long title stays on one line");

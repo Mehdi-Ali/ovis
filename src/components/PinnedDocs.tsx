@@ -61,7 +61,7 @@ export function ChatPinnedDocs({ paneId, watching, refreshKey }: { paneId: strin
 export function PinDocButton({ paneId, path, watching = false, menuItem = false, onDone }: { paneId: string | null; path: string; watching?: boolean; menuItem?: boolean; onDone?: () => void }) {
   const t = useT();
   const pane = usePinPane(paneId, watching);
-  const { pins, pin, unpin } = usePinnedDocs(pane);
+  const { pins, pin, unpin } = usePinnedDocs(pane, null, false);
   if (pane === null) return null;
   const pinned = isPinned(pins, path);
   const label = pinned ? t("Unpin from this chat") : t("Pin to this chat");

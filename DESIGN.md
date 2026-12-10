@@ -2801,9 +2801,9 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   the title (a file mark and the title, cut with an ellipsis at `18rem` or 70 % of the screen, the
   path as its tooltip), which opens the file in the file viewer as a path in the transcript does,
   and an **x** named `Unpin <title>`. The chips never wrap: the list scrolls sideways.
-- A phone's header lies over the top of the chat (`--header-over`): the row starts under it and
-  the transcript below the row takes no header padding. With a finger (`any-pointer: coarse`) both
-  buttons are `--control-h` high.
+- Where a header lies over the top of the chat (`--header-over`: a phone, the inbox mode), the
+  transcript below the row does not reach up under that header: it starts at the row. With a
+  finger (`any-pointer: coarse`) both buttons are `--control-h` high.
 - Pins are kept by pane on the server, so every device shows them; a pane of another PC and a
   watching device show none, and the viewer offers no pin there. The page asks for them when the
   chat opens, when the page shows again, when the agent's status changes and every 15 seconds.

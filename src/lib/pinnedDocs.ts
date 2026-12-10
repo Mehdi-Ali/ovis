@@ -53,8 +53,10 @@ export interface PinnedDocsState {
  * The docs pinned to `paneId`'s chat, asked when the chat opens, when the page shows again, when
  * `refreshKey` changes (the agent's status: an agent that pins is working) and every 15 seconds
  * while the page is visible. Null asks nothing: no pane, a pane of another PC, a watching device.
+ * Without `poll` it asks once and then follows what the page hears: the file viewer's pin button
+ * beside a chat whose row already polls.
  */
-export function usePinnedDocs(paneId: string | null, refreshKey: unknown = null): PinnedDocsState {
+export function usePinnedDocs(paneId: string | null, refreshKey: unknown = null, poll = true): PinnedDocsState {
   const pins = useSyncExternalStore(subscribePinnedDocs, () => paneId === null ? NONE : pinnedDocsOf(paneId), () => NONE);
   const visible = usePageVisible();
   useEffect(() => {
@@ -70,11 +72,11 @@ export function usePinnedDocs(paneId: string | null, refreshKey: unknown = null)
         if (abort.signal.aborted) return;
         if (stopsAsking(error)) { silent = true; return; }
       }
-      timer = window.setTimeout(() => void load(), PINNED_DOCS_POLL_MS);
+      if (poll) timer = window.setTimeout(() => void load(), PINNED_DOCS_POLL_MS);
     };
     void load();
     return () => { abort.abort(); window.clearTimeout(timer); };
-  }, [paneId, visible, refreshKey]);
+  }, [paneId, visible, refreshKey, poll]);
   const pin = useCallback(async (path: string, title?: string): Promise<void> => {
     if (paneId !== null) receivePinnedDocs(paneId, (await pinDoc(paneId, path, title)).pins);
   }, [paneId]);
