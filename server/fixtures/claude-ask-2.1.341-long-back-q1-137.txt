@@ -1,0 +1,44 @@
+● Declined to answer Claude's questions:
+  ⎿  · Which device shows the problem? (Phone / Laptop)
+     · Which symptoms do you see? (Slow / Crash / Freeze)
+     · How urgent is the fix for the fixture, given that this question is deliberately long enough to wrap? (Now / Later)
+     · Who reported it? (Customer / Staff)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly two questions. Q1: header 'Device', question 'Which device shows
+  the problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms',
+  multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes
+  itself'), 'Freeze' (description 'Stops responding'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which device shows the problem? (Phone / Laptop)
+     · Which symptoms do you see? (Slow / Crash / Freeze)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question, multiSelect true: header 'Toppings', question 'Which
+  toppings should the fixture pizza have?', options: 'Mushrooms' (description 'Earthy'), 'Olives' (description 'Salty'), 'Peppers'
+  (description 'Sweet and crunchy'). No other text or tools before it. After the answer, reply with one short line naming what was
+  picked.
+
+● Answered Claude's questions:
+  ⎿  · Which toppings should the fixture pizza have? → Mushrooms
+
+● Picked: Mushrooms.
+
+✻ Cogitated for 2s · done 1:24 PM
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly two questions. Q1: header 'Device', question 'Which device shows
+  the problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms',
+  multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes
+  itself'), 'Freeze' (description 'Stops responding'). No other text or tools before it.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Device ✔   Symptoms ✔   Submit
+
+  Which device shows the problem?
+  ❯ 1. Phone
+       Android or iOS
+    2. Laptop
+       Windows or Mac
+    3. A refurbished tablet that my cousin lent me last spring, the one with the cracked corner and a keyboard case, which only shows ✔
+       the problem when it is charging and the screen is rotated to landscape
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

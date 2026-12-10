@@ -1,0 +1,46 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Sonnet 5.5 · Claude Max
+ ▝▝   ▝▝   ~\fixture
+
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question: header 'Fruit', question 'Which fruit should the
+  fixture use for the smoke test?', three options: 'Apple' (description 'Crisp and red, the default choice'), 'Banana' (description
+  'Soft and yellow'), 'Cherry' (description 'Small and sweet'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which fruit should the fixture use for the smoke test? (Apple / Banana / Cherry)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question, multiSelect true: header 'Toppings', question 'Which
+  toppings should the fixture pizza have?', four options: 'Mushrooms' (description 'Earthy'), 'Olives' (description 'Salty'),
+  'Peppers' (description 'Sweet and crunchy'), 'Onions' (description 'Sharp'). No other text or tools before it.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Toppings
+
+  Which toppings should the fixture pizza have?
+  ❯ 1. [ ] Mushrooms
+           Earthy
+    2. [ ] Olives
+           Salty
+    3. [ ] Peppers
+           Sweet and crunchy
+    4. [ ] Onions
+           Sharp
+    5. [ ] Type something else
+       Submit
+
+  ↑/↓ to navigate · space to toggle · esc to cancel

@@ -236,6 +236,283 @@ function withoutPreview(lines: string[], from: number, to: number): string[] {
   });
 }
 
+/**
+ * Claude Code 2.1.341 draws AskUserQuestion anew. Under the panel's rule stands a header line: `Ask · Fruit`
+ * for one question, or the tabs `Ask  Device ✔   Symptoms   Submit` for several (✔ after an answered one, the
+ * tab shown in reverse video, the bar wrapped onto more lines by a narrow pane). Then the question (behind a
+ * `│` bar when it wraps), the numbered options, a last numbered row to type into (`Type something else`, or
+ * what was typed there) and, for a multiple choice, an unnumbered `Submit` (`Next` between tabs). There is no
+ * "Chat about this" row and no preview. An option already picked on a tab gone back to carries a ✔ after its
+ * label. The hint names the keys of the row under the cursor, and a narrow pane drops the arrows from it:
+ *
+ *   ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
+ *   ↑/↓ to navigate · space to toggle · esc to cancel
+ *   ↑/↓ to navigate · enter to submit · ctrl+g to edit in Notepad · esc to cancel
+ *   enter to confirm · esc to cancel
+ *
+ * The review of several answers is the same panel on its Submit tab: each header with its answer
+ * (`Device:    Phone`, `Not answered`), then `1. Submit answers` and `2. Cancel` (all measured on 2.1.341).
+ */
+const CLAUDE_ASK_HEAD_RE = /^Ask(?: · \S.*| {1,2}\S.*)$/;
+
+const CLAUDE_ASK_KEYS = String.raw`(?:↑\/↓ to navigate · )?(?:←\/→ to switch · )?(?:enter to (?:select|submit|confirm)|space to toggle)(?: · ctrl\+g to edit in \S.*?)? · esc to cancel`;
+
+const CLAUDE_ASK_PANEL_HINT_RE = new RegExp(`^${CLAUDE_ASK_KEYS}(?:\\s|$)`, "i");
+
+/** the panel's hint as the last thing on the screen, whole or wrapped by a narrow pane */
+export const CLAUDE_ASK_PANEL_HINT_END_RE = new RegExp(`(?:^|\\s)${CLAUDE_ASK_KEYS}$`, "i");
+
+const CLAUDE_ASK_HINT_START_RE = /^(?:↑\/↓ to navigate|enter to (?:select|submit|confirm)|space to toggle) · /i;
+
+const CLAUDE_ASK_CUSTOM_RE = /^Type something else\.?$/i;
+
+const CLAUDE_ASK_SEND_ROW_RE = /^(?:[›>❯]\s*)?(?:Submit|Next)$/;
+
+/** the mark after an answered tab, and after the option picked on a tab gone back to */
+const CLAUDE_ASK_ANSWERED_RE = /\s✔$/;
+
+/**
+ * Whether the screen shows Claude's question tabs, either layout's: only the bar's colors say which
+ * tab is shown, so the caller reads the screen with them
+ */
+export function claudeTabsShown(screen: string): boolean {
+  return /^\s*←\s+[☐☒☑✔].*→\s*$/m.test(screen) || /^ {0,4}Ask {2}\S/m.test(screen.replace(ANSI_RE, ""));
+}
+
+/** a line's text without its colors, and for each character whether it is drawn lit: reverse video or on a background */
+function litText(line: string): { plain: string; lit: boolean[] } {
+  let plain = "";
+  const lit: boolean[] = [];
+  let reverse = false;
+  let background = false;
+  let offset = 0;
+  const take = (text: string): void => {
+    plain += text;
+    for (let index = 0; index < text.length; index += 1) lit.push(reverse || background);
+  };
+  for (const escape of line.matchAll(/\u001b\[([0-?]*)[ -/]*([@-~])/g)) {
+    take(line.slice(offset, escape.index));
+    offset = escape.index + escape[0].length;
+    if (escape[2] !== "m") continue;
+    const codes = (escape[1] || "0").split(";").map(Number);
+    for (let at = 0; at < codes.length; at += 1) {
+      const code = codes[at]!;
+      if (code === 0) { reverse = false; background = false; }
+      else if (code === 7) reverse = true;
+      else if (code === 27) reverse = false;
+      else if (code === 49) background = false;
+      else if ((code >= 40 && code <= 47) || (code >= 100 && code <= 107)) background = true;
+      else if (code === 38 || code === 48 || code === 58) {
+        if (code === 48) background = true;
+        // an RGB or indexed color's own numbers are data, never codes
+        at += codes[at + 1] === 5 ? 2 : codes[at + 1] === 2 ? 4 : 0;
+      }
+    }
+  }
+  take(line.slice(offset));
+  return { plain, lit };
+}
+
+interface ClaudeAskTab { label: string; answered: boolean; lit: boolean }
+
+/** the tab bar's own lines: its tabs in order, whether it runs to its Submit, and whether Submit is the one lit */
+function claudeAskBar(barLines: string[]): { tabs: ClaudeAskTab[]; whole: boolean; submitLit: boolean } | null {
+  const tokens: { text: string; lit: boolean }[] = [];
+  for (const line of barLines) {
+    const { plain, lit } = litText(line);
+    // a tab's own words are one space apart, two tabs two or more
+    for (const token of plain.matchAll(/\S+(?: \S+)*/g)) tokens.push({ text: token[0], lit: lit[token.index] === true });
+  }
+  const head = tokens.shift();
+  if (head === undefined || !/^Ask(?: |$)/.test(head.text)) return null;
+  // one space after "Ask" would read as one word with the first tab
+  if (head.text !== "Ask") tokens.unshift({ text: head.text.slice(4), lit: head.lit });
+  const whole = tokens.at(-1)?.text === "Submit";
+  const submit = whole ? tokens.pop()! : null;
+  if (tokens.length === 0) return null;
+  return {
+    tabs: tokens.map((token) => ({ label: token.text.replace(CLAUDE_ASK_ANSWERED_RE, ""), answered: CLAUDE_ASK_ANSWERED_RE.test(token.text), lit: token.lit })),
+    whole, submitLit: submit?.lit === true,
+  };
+}
+
+interface ClaudeAskPanel {
+  /** the first line under the header, its tabs included */
+  top: number;
+  hint: number;
+  chip: string | null;
+  bar: { tabs: ClaudeAskTab[]; whole: boolean; submitLit: boolean } | null;
+}
+
+function claudeAskPanel(colored: string[], raw: string[]): ClaudeAskPanel | null {
+  const head = findLastIndex(raw, (line, index) => index > 0 && CLAUDE_ASK_HEAD_RE.test(cleanLine(line)) && SOLID_RULE_RE.test(cleanLine(raw[index - 1]!)));
+  if (head < 0) return null;
+  let top = head + 1;
+  while (top < raw.length && cleanLine(raw[top]!) !== "") top += 1;
+  const hint = findLastIndex(raw, (line, index) => index > top && CLAUDE_ASK_HINT_START_RE.test(cleanLine(line)) && CLAUDE_ASK_PANEL_HINT_RE.test(wrapped(raw, index)));
+  if (hint < 0) return null;
+  const chip = /^Ask · (\S.*)$/.exec(cleanLine(raw[head]!))?.[1]?.trim() ?? null;
+  // one question's header is one line; the tabs may wrap
+  if (chip !== null) return top === head + 1 ? { top, hint, chip, bar: null } : null;
+  const bar = claudeAskBar(colored.slice(head, top));
+  return bar === null ? null : { top, hint, chip: null, bar };
+}
+
+/** the steps of the whole tab bar and its Submit, the one at `index` shown; `locked`: no key moves between them now */
+function claudeAskSteps(bar: { tabs: ClaudeAskTab[] }, index: number, locked: boolean): { steps: InteractivePromptStep[]; index: number; identity: string } {
+  const steps = [...bar.tabs, { label: "Submit", answered: false }].map((tab, at) => ({
+    label: tab.label, answered: tab.answered, current: at === index, ...(at !== index && !locked ? { can_navigate: true } : {}),
+  }));
+  return { steps, index, identity: JSON.stringify(bar.tabs.map((tab) => [tab.label, tab.answered])) };
+}
+
+const tabLabels = (tabs: { identity: string } | undefined): string => tabs === undefined ? "" : JSON.stringify((JSON.parse(tabs.identity) as [string, boolean][]).map(([label]) => label));
+
+function parseClaudeAsk(screen: string): ParsedPrompt | null {
+  const colored = screen.split(/\r?\n/);
+  const raw = colored.map((line) => line.replace(ANSI_RE, ""));
+  const panel = claudeAskPanel(colored, raw);
+  if (panel === null) return null;
+  const rows = menuRows(raw, panel.top, panel.hint);
+  if (!sequentialRows(rows)) return null;
+  if (rows.length === 2 && rows[0]!.label === "Submit answers" && rows[1]!.label === "Cancel") return parseClaudeAskReview(raw, panel, rows);
+  // two options at least, and the row to type into
+  if (rows.length < 3) return null;
+  const question = normalizeText(raw.slice(panel.top, rows[0]!.lineIndex).map(cleanLine).filter(Boolean).join(" "));
+  if (!question) return null;
+  const customIndex = rows.length - 1;
+  const editor = rows[customIndex]!;
+  const optionRows = rows.slice(0, customIndex);
+  const multiSelect = rows.some((row) => /^\s*(?:[›>❯]\s*)?\d+\.\s+\[[ xX✓✔]\]/.test(raw[row.lineIndex]!));
+  // under the rows of a multiple choice: Submit, or Next between tabs, which the cursor moves onto like a row
+  const under = raw.slice(editor.lineIndex + 1, panel.hint);
+  const sendAt = multiSelect ? under.findIndex((line) => CLAUDE_ASK_SEND_ROW_RE.test(cleanLine(line))) : -1;
+  if (multiSelect && sendAt < 0) return null;
+  const onSend = sendAt >= 0 && SELECTED_RE.test(cleanLine(under[sendAt]!));
+  if (rows.filter((row) => row.selected).length !== (onSend ? 0 : 1)) return null;
+  const selectedIndex = onSend ? rows.length : rows.findIndex((row) => row.selected);
+  // what the typed-answer row holds: its own line, and the lines a long answer wraps onto under it
+  const first = /^(\s*(?:[›>❯]\s*)?\d+\. (?:\[[ xX✓✔]\] )?)(.*)$/u.exec(raw[editor.lineIndex]!);
+  if (first === null) return null;
+  const indent = " ".repeat(Bun.stringWidth(first[1]!));
+  const blank = under.findIndex((line) => line.trim() === "");
+  const wrappedRows = under.slice(0, sendAt >= 0 ? sendAt : blank >= 0 ? blank : under.length);
+  const editorRows = [first[2]!.trimEnd().replace(CLAUDE_ASK_ANSWERED_RE, ""), ...wrappedRows.map((line) => line.slice(indent.length))];
+  const typed = normalizeText(editorRows.join(" "));
+  const drafted = !CLAUDE_ASK_CUSTOM_RE.test(typed) && wrappedRows.every((line) => line.startsWith(indent));
+  if (!drafted && !CLAUDE_ASK_CUSTOM_RE.test(typed)) return null;
+  const pickedIndex = multiSelect ? -1 : optionRows.findIndex((row) => CLAUDE_ASK_ANSWERED_RE.test(row.label));
+  const typedAnswer = drafted && (multiSelect ? editor.checked : CLAUDE_ASK_ANSWERED_RE.test(first[2]!.trimEnd()));
+  const checked = optionRows.flatMap((row, index) => row.checked ? [index] : []);
+  const bar = panel.bar;
+  // the tab the bar's colors show; without them, or with a bar that does not run to its Submit, the first question still open
+  const lit = bar?.whole && !bar.submitLit ? bar.tabs.flatMap((tab, index) => tab.lit ? [index] : []) : [];
+  // in the typed-answer row ←/→ move in the text, and its hint names no key to switch tabs with
+  const nav = bar && lit.length === 1 ? claudeAskSteps(bar, lit[0]!, editor.selected) : null;
+  const open = bar?.tabs.findIndex((tab) => !tab.answered) ?? -1;
+  const current = nav?.index ?? open;
+  const title: CardWords = bar && current >= 0
+    ? bar.whole && bar.tabs.length > 1 ? own("{label} · {n} of {total}", { label: bar.tabs[current]!.label, n: current + 1, total: bar.tabs.length }) : bar.tabs[current]!.label
+    : panel.chip ?? own(multiSelect ? "Multiple choice" : "Question");
+  const words = claudeWordsAbove(raw, rows[0]!.lineIndex);
+  const parsed = finishPrompt("claude", {
+    kind: "question", title, question, body: null,
+    options: optionRows.map((row) => ({ label: row.label.replace(CLAUDE_ASK_ANSWERED_RE, ""), description: row.description ?? null })),
+    multi_select: multiSelect, custom_option_index: customIndex,
+    // the answer a tab gone back to already holds, which the card shows picked
+    ...(pickedIndex >= 0 ? { default_option_index: pickedIndex } : {}),
+    ...(multiSelect && checked.length > 0 ? { default_option_indices: checked } : {}),
+    ...(typedAnswer ? { default_custom_text: typed } : {}),
+    ...(nav ? { steps: nav.steps, can_step_back: nav.index > 0 && !editor.selected } : {}),
+  }, {
+    responder: "claude-question", claudeAsk: true,
+    ...(nav ? { claudeTabs: { identity: nav.identity, index: nav.index } } : {}),
+    menuLabels: [...rows.map((row) => row.label), ...(sendAt >= 0 ? [cleanLine(under[sendAt]!).replace(SELECTED_RE, "")] : [])],
+    selectedIndex, checkedOptionIndices: checked, customMenuIndex: customIndex, rejectWithEscapeIndex: null,
+    // space ticks a row, and Enter on the row under them sends the ticks: one question's answer at once, a
+    // tab's on to the next tab
+    ...(multiSelect ? {
+      multiSteps: (choices: number[]) => {
+        const wanted = new Set(choices);
+        const keys: string[] = [];
+        let cursor = selectedIndex;
+        for (const index of optionRows.keys()) {
+          if (wanted.has(index) === optionRows[index]!.checked) continue;
+          keys.push(...navigationKeys(index - cursor), KEY.space);
+          cursor = index;
+        }
+        return keySteps([...keys, ...navigationKeys(rows.length - cursor), KEY.enter]);
+      },
+    } : {}),
+    // an answer typed into a row that holds text would join it, so the row is emptied first, after the
+    // cursor and before it (ctrl+k, ctrl+u; measured on 2.1.341)
+    ...(drafted ? {
+      customSteps: (text: string) => [
+        ...keySteps([...navigationKeys(customIndex - selectedIndex), "ctrl+k", "ctrl+u"]),
+        { text }, ...keySteps(multiSelect ? [KEY.down, KEY.enter] : [KEY.enter]),
+      ],
+    } : {}),
+  }, { steps: undefined, can_step_back: undefined, default_option_index: undefined, default_option_indices: undefined, default_custom_text: undefined });
+  return {
+    ...parsed,
+    ...(drafted && (!multiSelect || editor.checked) ? {
+      customEditorMatches: ({ prompt, text }, cursor) => {
+        // the tabs' names, not their marks: typing an answer can mark its own tab answered
+        if ((multiSelect && cursor === "submit" ? !onSend : !editor.selected)
+          || parsed.id !== prompt.id || parsed.claudeTabs?.index !== prompt.claudeTabs?.index
+          || tabLabels(parsed.claudeTabs) !== tabLabels(prompt.claudeTabs)
+          || parsed.checkedOptionIndices.join() !== prompt.checkedOptionIndices.join()) return false;
+        return editorRowsMatch(editorRows, text);
+      },
+    } : {}),
+    ...(words === null ? {} : { screen_words: words }),
+  };
+}
+
+/**
+ * The review's answers: each tab's header at the panel's indent, its answer after the colon, wrapped under
+ * itself by a long answer. A question without an answer reads "Not answered".
+ */
+function claudeAskAnswers(lines: string[], tabs: ClaudeAskTab[]): InteractivePromptAnswer[] | null {
+  const answers: { question: string; text: string[] }[] = [];
+  for (const line of lines) {
+    const clean = cleanLine(line);
+    if (!clean) continue;
+    const next = tabs[answers.length];
+    if (next !== undefined && clean.startsWith(`${next.label}:`)) answers.push({ question: next.label, text: [clean.slice(next.label.length + 1)] });
+    else if (answers.length > 0) answers.at(-1)!.text.push(clean);
+    else return null;
+  }
+  if (answers.length !== tabs.length) return null;
+  return answers.map((item, index) => {
+    const answer = normalizeText(item.text.join(" "));
+    return { question: item.question, answer: answer === "" || (!tabs[index]!.answered && /^Not answered$/i.test(answer)) ? null : answer };
+  });
+}
+
+function parseClaudeAskReview(raw: string[], panel: ClaudeAskPanel, rows: NumberedRow[]): ParsedPrompt | null {
+  const bar = panel.bar;
+  if (bar === null || !bar.whole || rows.filter((row) => row.selected).length !== 1) return null;
+  const listed = raw.slice(panel.top, rows[0]!.lineIndex);
+  const answers = claudeAskAnswers(listed, bar.tabs);
+  const body = answers ? "" : listed.map(cleanLine).filter(Boolean).join("\n");
+  // lit on a question's tab over the review's rows: a frame mid-redraw, with no step to trust
+  const nav = bar.submitLit && bar.tabs.every((tab) => !tab.lit) ? claudeAskSteps(bar, bar.tabs.length, false) : null;
+  return finishPrompt("claude", {
+    // a menu, not a question: a typed pick submits every answer at once, so it waits for Confirm
+    kind: "menu", title: own("Review your answers"), question: own("Ready to submit your answers?"), body: body || null,
+    ...(answers ? { answers } : {}),
+    options: rows.map((row) => ({ label: row.label, description: null })), multi_select: false, custom_option_index: null,
+    ...(nav ? { steps: nav.steps, can_step_back: true } : {}),
+  }, {
+    responder: "claude-submit", claudeAsk: true, menuLabels: rows.map((row) => row.label), selectedIndex: rows.findIndex((row) => row.selected),
+    checkedOptionIndices: [], customMenuIndex: null, rejectWithEscapeIndex: null,
+    ...(nav ? { claudeTabs: { identity: nav.identity, index: nav.index } } : {}),
+  }, { steps: undefined, can_step_back: undefined });
+}
+
+const askRead = onePerPass((screen) => parseClaudeAsk(screen));
+
 function parseClaudeQuestion(screen: string): ParsedPrompt | null {
   const colored = screen.split(/\r?\n/);
   const raw = screen.replace(ANSI_RE, "").split(/\r?\n/);
@@ -1225,16 +1502,16 @@ export const readers: readonly DialogReader[] = [
   {
     id: "claude-question", agents: ["claude"], priority: 10,
     reread: "none", list: "none",
-    parse: (screen) => {
-      const parsed = parseClaudeQuestion(screen);
+    parse: (screen, ctx) => {
+      const parsed = askRead(screen, ctx) ?? parseClaudeQuestion(screen);
       return parsed?.responder === "claude-question" ? parsed : null;
     },
   },
   {
     id: "claude-submit", agents: ["claude"], priority: 20,
     reread: "none", list: "none",
-    parse: (screen) => {
-      const parsed = parseClaudeSubmit(screen);
+    parse: (screen, ctx) => {
+      const parsed = askRead(screen, ctx) ?? parseClaudeSubmit(screen);
       return parsed?.responder === "claude-submit" ? parsed : null;
     },
   },

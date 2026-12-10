@@ -1,0 +1,44 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Sonnet 5.5 · Claude Max
+ ▝▝   ▝▝   ~\fixture
+
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question: header 'Fruit', question 'Which fruit should the
+  fixture use for the smoke test?', three options: 'Apple' (description 'Crisp and red, the default choice'), 'Banana' (description
+  'Soft and yellow'), 'Cherry' (description 'Small and sweet'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which fruit should the fixture use for the smoke test? (Apple / Banana / Cherry)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question, multiSelect true: header 'Toppings', question 'Which
+  toppings should the fixture pizza have?', four options: 'Mushrooms' (description 'Earthy'), 'Olives' (description 'Salty'),
+  'Peppers' (description 'Sweet and crunchy'), 'Onions' (description 'Sharp'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which toppings should the fixture pizza have? (Mushrooms / Olives / Peppers / Onions)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly three questions. Q1: header 'Device', question 'Which device shows
+  the problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms',
+  multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes
+  itself'), 'Freeze' (description 'Stops responding'). Q3: header 'Urgency', question 'How urgent is the fix for the fixture, given
+  that this question is deliberately long enough to wrap over more than one line of a normal terminal pane so the wrapped layout is
+  captured too?', options 'Now' (description 'Drop everything'), 'Later' (description 'Next week'). No other text or tools before it.
+  ⎿  1 skill available
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Device ✔   Symptoms ✔   Urgency   Submit
+
+  │ How urgent is the fix for the fixture, given that this question is deliberately long enough to wrap over more than one line of a
+  │ normal terminal pane so the wrapped layout is captured too?
+  ❯ 1. Now
+       Drop everything
+    2. Later
+       Next week
+    3. Type something else
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel
