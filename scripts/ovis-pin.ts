@@ -35,14 +35,15 @@ type Env = Record<string, string | undefined>;
 export function parsePinArgs(argv: readonly string[], env: Env, cwd: string): PinCommand | { error: string } {
   const flags = new Map<string, string>();
   const words: string[] = [];
-  let mode: "pin" | "list" | "remove" | "move" = "pin";
+  type Mode = "pin" | "list" | "remove" | "move";
+  let mode: Mode = "pin";
   let all = false;
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]!;
     if (arg === "--help" || arg === "-h") return { kind: "help" };
     if (arg === "--list" || arg === "--remove" || arg === "--move") {
       if (mode !== "pin") return { error: "Use one of --list, --remove and --move" };
-      mode = arg.slice(2) as typeof mode;
+      mode = arg.slice(2) as Mode;
     } else if (arg === "--all") all = true;
     else if (arg === "--title" || arg === "--pane" || arg === "--url") {
       const value = argv[index + 1];
