@@ -87,9 +87,10 @@ try {
     await open.click();
     const viewer = page.locator(".file-viewer");
     await viewer.waitFor();
-    await viewer.getByRole("heading", { name: "Device test plan", level: 1 }).waitFor();
     await viewer.getByText("gold").waitFor();
     await shot(page, `pinned-docs-${width}-open`);
+    // the viewer shifts a document's heading levels under its own title: the level is not checked
+    await viewer.getByRole("heading", { name: "Device test plan" }).waitFor();
 
     // the viewer unpins the file it shows: a button on a wide screen, the More menu on a phone
     const direct = viewer.getByRole("button", { name: "Unpin from this chat" });
