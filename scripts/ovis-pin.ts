@@ -99,7 +99,9 @@ export async function runPin(argv: readonly string[], env: Env, cwd: string, io:
   let body: { pins?: PinnedDoc[]; moved?: number; error?: { code?: string; message?: string } } = {};
   try { body = await response.json() as typeof body; } catch { /* not JSON: the status says the rest */ }
   if (!response.ok || !Array.isArray(body.pins)) {
-    const reason = body.error?.message ?? (response.status === 404 ? "this Ovis has no pinned docs: it runs a build from before the feature" : `HTTP ${response.status}`);
+    // a 404 that is not about a pane is the dispatcher's: a server built before the route existed
+    const reason = response.status === 404 && body.error?.code !== "unknown_pane" ? "this Ovis has no pinned docs: it runs a build from before the feature"
+      : body.error?.message ?? `HTTP ${response.status}`;
     io.err(`ovis-pin: ${reason}`);
     return 1;
   }

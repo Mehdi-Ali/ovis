@@ -109,6 +109,9 @@ describe("runPin against the route", () => {
     expect(err.pop()).toContain("cannot reach Ovis at http://127.0.0.1:1");
     expect(await runPin(["plan.md"], ENV, root, { ...io(), fetch: async () => new Response("not found", { status: 404 }) })).toBe(1);
     expect(err.pop()).toContain("from before the feature");
+    const unknown = async () => new Response(JSON.stringify({ error: { code: "not_found", message: "unknown endpoint /api/pinned-docs" } }), { status: 404 });
+    expect(await runPin(["plan.md"], ENV, root, { ...io(), fetch: unknown })).toBe(1);
+    expect(err.pop()).toContain("from before the feature");
   });
 
   it("exits 2 on arguments it cannot read, without asking Ovis", async () => {
