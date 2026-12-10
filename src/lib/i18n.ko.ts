@@ -19,6 +19,7 @@ import { UPDATES_KO } from "./i18n/updates.ko.ts";
 import { PALETTE_KO } from "./i18n/palette.ko.ts";
 import { RELAY_KO } from "./i18n/relay.ko.ts";
 import { DASHBOARD_KO } from "./i18n/dashboard.ko.ts";
+import { CONDUCTOR_KO } from "./i18n/conductor.ko.ts";
 import { MY_MACHINES_KO } from "./i18n/my-machines.ko.ts";
 import { RUNTIME_MOVE_KO } from "./i18n/runtime-move.ko.ts";
 
@@ -657,7 +658,7 @@ const BASE: Record<string, string> = {
 };
 
 export const KO_PARTS: Record<string, Record<string, string>> = {
-  base: BASE,
+  base: { ...BASE, ...CONDUCTOR_KO }, // local patch: Conductor dashboard
   settings: { ...SETTINGS_KO, ...SETTINGS_ACCESS_KO, ...SETTINGS_COMPOSER_KO, ...SETTINGS_LAYOUT_KO, ...SETTINGS_AGENTS_KO, ...SETTINGS_HELP_KO },
   terminal: TERMINAL_KO,
   composer: COMPOSER_KO,

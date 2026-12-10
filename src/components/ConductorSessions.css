@@ -1,0 +1,146 @@
+.conductor-panel {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+
+.conductor-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.conductor-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  width: 100%;
+  min-height: var(--touch-target);
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.conductor-row.is-selected {
+  border-color: var(--accent);
+}
+
+.conductor-row-main {
+  display: grid;
+  gap: var(--space-half);
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.conductor-row-head {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.conductor-title {
+  min-width: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+
+.conductor-wrap {
+  overflow-wrap: anywhere;
+}
+
+.conductor-sub {
+  color: var(--text-dim);
+  font-size: var(--fs-meta);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.conductor-plan {
+  font-size: var(--fs-meta);
+}
+
+.conductor-note {
+  font-style: italic;
+}
+
+.conductor-tone {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+  white-space: nowrap;
+}
+
+.conductor-tone.is-waiting {
+  color: var(--status-blocked);
+}
+
+.conductor-tone.is-working {
+  color: var(--status-working);
+}
+
+.conductor-tone.is-idle {
+  color: var(--status-idle);
+}
+
+.conductor-dot {
+  width: var(--dot-size);
+  height: var(--dot-size);
+  border-radius: var(--radius-pill);
+  background: currentColor;
+}
+
+.conductor-dot.is-idle {
+  background: none;
+  border: var(--hairline) solid currentColor;
+}
+
+.conductor-ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch-target);
+  height: var(--touch-target);
+}
+
+.conductor-ring svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke: var(--border-strong);
+  stroke-width: 3;
+}
+
+.conductor-ring .is-done {
+  stroke: var(--status-working);
+  stroke-linecap: round;
+}
+
+.conductor-ring-text {
+  font-size: var(--fs-meta);
+  font-variant-numeric: var(--font-numeric);
+  font-weight: var(--fw-semibold);
+  color: var(--text-strong);
+}
+
+.conductor-stray {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-lg);
+  background: var(--status-blocked-tint);
+}

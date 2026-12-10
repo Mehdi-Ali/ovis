@@ -1,0 +1,42 @@
+.conductor-res {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--hairline) solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+}
+
+.conductor-meter {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: baseline;
+}
+
+.conductor-meter-label {
+  min-width: 0;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.conductor-meter-value {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: var(--fs-md);
+  font-variant-numeric: var(--font-numeric);
+}
+
+.conductor-meter .conductor-bar,
+.conductor-meter-note {
+  grid-column: 1 / -1;
+}
+
+.conductor-bar-stop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--text-strong);
+}

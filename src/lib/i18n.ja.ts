@@ -19,6 +19,7 @@ import { UPDATES_JA } from "./i18n/updates.ja.ts";
 import { PALETTE_JA } from "./i18n/palette.ja.ts";
 import { RELAY_JA } from "./i18n/relay.ja.ts";
 import { DASHBOARD_JA } from "./i18n/dashboard.ja.ts";
+import { CONDUCTOR_JA } from "./i18n/conductor.ja.ts";
 import { MY_MACHINES_JA } from "./i18n/my-machines.ja.ts";
 import { RUNTIME_MOVE_JA } from "./i18n/runtime-move.ja.ts";
 
@@ -659,7 +660,7 @@ const BASE: Record<string, string> = {
 };
 
 export const JA_PARTS: Record<string, Record<string, string>> = {
-  base: BASE,
+  base: { ...BASE, ...CONDUCTOR_JA }, // local patch: Conductor dashboard
   settings: { ...SETTINGS_JA, ...SETTINGS_ACCESS_JA, ...SETTINGS_COMPOSER_JA, ...SETTINGS_LAYOUT_JA, ...SETTINGS_AGENTS_JA, ...SETTINGS_HELP_JA },
   terminal: TERMINAL_JA,
   composer: COMPOSER_JA,

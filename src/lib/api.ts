@@ -159,6 +159,11 @@ export function fetchUsage(refresh = false): Promise<UsageReport> {
   return getJson<UsageReport>(refresh ? "/api/usage?refresh=1" : "/api/usage");
 }
 
+// local patch: Conductor dashboard
+export function fetchConductorDashboard(signal?: AbortSignal): Promise<import("../../shared/conductor-dashboard.ts").ConductorDashboardResponse> {
+  return getJson("/api/conductor-dashboard", signal === undefined ? { cache: "no-store" } : { signal, cache: "no-store" });
+}
+
 export async function removeUsageAccount(account: string): Promise<void> {
   await sendJson("/api/usage/accounts", "DELETE", { account } satisfies UsageAccountRemoval);
 }

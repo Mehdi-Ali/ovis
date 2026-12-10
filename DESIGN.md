@@ -2786,6 +2786,45 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   that need the user first, is the herdr phone app's Inbox's and T3 Code's phone session
   list's.
 
+### Conductor dashboard (`.conductor`, `.conductor-tabs`, `.conductor-row`)
+- A fork page, a mode of the app like the inbox (lib/conductorMode.ts, lib/conductorDashboard.ts,
+  ConductorDashboard.tsx and the four Conductor* parts), that shows what the Conductor (the
+  orchestrator session's collector, `GET /api/conductor-dashboard`) knows about the work sessions,
+  their questions and the PC's resources. Its address is `?app=conductor`, the inbox mode's
+  parameter with its own value, so a reload, a link, Back and Forward agree on it. While it is on
+  it stands in for the shell and the inbox branch is not drawn. Entries: **Open Conductor
+  dashboard** in More's last group and a row at the sidebar's foot from `769px`; neither is drawn
+  for a watching device. **Back to Ovis** (the chevron at the top left) leaves it.
+- The design follows the Conductor app's session list and the Claude app's tab bar for a phone,
+  not their pixels: a short focused list per tab, a count on the tab, one detail screen per row. It
+  differs from both in being read-only.
+- Phone (375px first): a top row (back, the title, the **updated Ns ago** chip, which refreshes on
+  a tap, since the app blocks the native pull to refresh), the active tab, and a fixed bottom bar
+  (`.conductor-tabs`, the safe-area padding of the relay dashboard's tab bar, `--tabbar-h`) with
+  **Sessions**, **Questions** (a count of what waits on you now) and **Resources** (a `!` when a
+  plan limit is within 5 points of its stop line or the GPU is over 90 %). A row opens the session's
+  detail as a pushed screen: the phone's Back closes it (`usePhoneSheetBack`), and the bar is hidden
+  while it is open. From `769px` there is no bar: the three tabs are three columns and the selected
+  session's detail is a fourth column at double width.
+- A session row is a progress ring (the current milestone's step percent, a dash when there is
+  none), the title (wraps, never truncates), a state mark with its written word, the milestone and
+  its step, the context in k tokens with the cache minutes, and the note the collector set (`no work
+  state`, `state.json invalid`, `may be stale`). A session that is not running says so. Waiting
+  sorts first, then working, then the rest, each by title.
+- State tokens: waits on you is `--status-blocked` (its tint behind the Waiting group), working
+  `--status-working`, idle `--status-idle`. The accent colour is never a state colour, and a state
+  is never told by colour alone: the dot is filled for waits and working, an outline for idle, and
+  every dot has its word beside it (`waits on you`, `working`, `idle`, or the session's `parked`
+  text). No colour literal in the page's CSS.
+- The data comes from the server as it is: titles, question text and the collector's notes are
+  shown verbatim, not translated. A source that failed shows its own muted line in its place; a
+  collector that gave no document shows its error with the plan limits and the waiting panes still
+  drawn; with nothing configured the page is one muted line.
+- The page has no action that writes anywhere. Its only actions: switch tab, open a session's
+  detail, refresh, go back to Ovis, and **Open in Ovis** (leaves the mode and selects that
+  session's pane, as a row of the inbox does), which is disabled, with its reason written below it,
+  when the session has no pane.
+
 ### Plan meters (`.usage*`)
 - Right of the Settings gear, one button holding as many chips as the row has room for (judged
   by the widest chip drawn, so the count settles), the rest folded into `+N`, one per account in
