@@ -2786,6 +2786,30 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   that need the user first, is the herdr phone app's Inbox's and T3 Code's phone session
   list's.
 
+### Pinned docs (`.pinned-docs`, `.pinned-doc`)
+- A fork feature (shared/pinned-docs.ts, server/pinned-docs.ts, lib/pinnedDocs.ts,
+  PinnedDocs.tsx): a session, or the owner, pins a file to an agent's chat, and the chat shows it
+  above its transcript until it is unpinned. A session pins with `ovis-pin <file>`
+  (scripts/ovis-pin.ts, over loopback to `/api/pinned-docs`); the owner pins and unpins with
+  **Pin to this chat** and **Unpin from this chat** in the file viewer (a button from the docked
+  panel's width, a row of More on a phone).
+- The design follows Amazon Q Developer's pinned context area (the pins belong to one chat and are
+  removed in place) and Slack's pinned bar (one thin bar under the header), not their pixels. It
+  differs from both in that an agent, not only the reader, can pin.
+- The row is one line, first child of `.chat-frame`, drawn only while the chat has pins: a muted
+  pin mark, then one chip per doc in the order they were pinned. A chip is a pill of two buttons:
+  the title (a file mark and the title, cut with an ellipsis at `18rem` or 70 % of the screen, the
+  path as its tooltip), which opens the file in the file viewer as a path in the transcript does,
+  and an **x** named `Unpin <title>`. The chips never wrap: the list scrolls sideways.
+- Where a header lies over the top of the chat (`--header-over`: a phone, the inbox mode), the
+  transcript below the row does not reach up under that header: it starts at the row. With a
+  finger (`any-pointer: coarse`) both buttons are `--control-h` high.
+- Pins are kept by pane on the server, so every device shows them; a pane of another PC and a
+  watching device show none, and the viewer offers no pin there. The page asks for them when the
+  chat opens, when the page shows again, when the agent's status changes and every 15 seconds.
+- Tokens: `--bg-elevated` for the row, `--bg` for a chip, `--border`, `--text`, `--text-dim` for
+  the marks, `--bg-hover` under a mouse. No colour literal.
+
 ### Conductor dashboard (`.conductor`, `.conductor-tabs`, `.conductor-row`)
 - A fork page, a mode of the app like the inbox (lib/conductorMode.ts, lib/conductorDashboard.ts,
   ConductorDashboard.tsx and the four Conductor* parts), that shows what the Conductor (the

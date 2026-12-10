@@ -20,6 +20,7 @@ import { PALETTE_ZH } from "./i18n/palette.zh.ts";
 import { RELAY_ZH } from "./i18n/relay.zh.ts";
 import { DASHBOARD_ZH } from "./i18n/dashboard.zh.ts";
 import { CONDUCTOR_ZH } from "./i18n/conductor.zh.ts";
+import { PINNED_DOCS_ZH } from "./i18n/pinned-docs.zh.ts";
 import { MY_MACHINES_ZH } from "./i18n/my-machines.zh.ts";
 import { RUNTIME_MOVE_ZH } from "./i18n/runtime-move.zh.ts";
 
@@ -665,7 +666,7 @@ const BASE: Record<string, string> = {
 };
 
 export const ZH_PARTS: Record<string, Record<string, string>> = {
-  base: { ...BASE, ...CONDUCTOR_ZH }, // local patch: Conductor dashboard
+  base: { ...BASE, ...CONDUCTOR_ZH, ...PINNED_DOCS_ZH }, // local patch: Conductor dashboard, pinned docs
   settings: { ...SETTINGS_ZH, ...SETTINGS_ACCESS_ZH, ...SETTINGS_COMPOSER_ZH, ...SETTINGS_LAYOUT_ZH, ...SETTINGS_AGENTS_ZH, ...SETTINGS_HELP_ZH },
   terminal: TERMINAL_ZH,
   composer: COMPOSER_ZH,

@@ -58,6 +58,7 @@ import { usePageVisible } from "../lib/visibility.ts";
 import { dismissKeyboardOn } from "../lib/keyboard.ts";
 import { useFacesArrived } from "../lib/fontFaces.ts";
 import { OpenFileContext } from "../lib/filePaths.ts";
+import { ChatPinnedDocs } from "./PinnedDocs.tsx"; // local patch: pinned docs
 import { foldToolOutput } from "../../shared/markdown.ts";
 import { FileNameLookupContext, useFileNameLookup } from "../lib/fileNameLookup.ts";
 import { toolPathLabel, toolPathRoot } from "../lib/workspacePath.ts";
@@ -2529,6 +2530,8 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
       && endPresentation?.state === state && endPresentation.key === presentationKey
       && (agentStatus !== "done" || conversationFinishPresented({ source: state.conversationSource, turns: state.turns }))
       && readPresentation === presentationKey && (state.source === "conversation" ? ChatTimeline !== null : agent === null) ? presentationKey : undefined}>
+    {/* local patch: the docs pinned to this chat, above its transcript */}
+    <ChatPinnedDocs paneId={paneId} watching={watching} refreshKey={agentStatus} />
     <div className="chat-frame-body" ref={frameBody}>
     {state.source === "conversation" ? ChatTimeline === null
       ? <div className="chat-view chat-view-virtual" role="log" aria-live="polite" aria-label={logLabel}>
