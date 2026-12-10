@@ -49,8 +49,10 @@ export interface ConductorSession {
   title: string;
   managed: boolean;
   parked: string | null;
-  live: { sessionId: string; cwd: string; status: string; ctx: number; line: number; pct: number; model: string;
-          ttl: string; idleMin: number; cacheLeftMin: number; lastTurnAt: string } | null;
+  // The usage fields are null for a session whose transcript has no usage yet.
+  live: { sessionId: string; cwd: string; status: string; ctx: number | null; line: number | null; pct: number | null;
+          model: string | null; ttl: string | null; idleMin: number | null; cacheLeftMin: number | null;
+          lastTurnAt: string | null } | null;
   herdr: { paneId: string; agentStatus: string; workspaceId: string; tabId: string } | null;
   head: string | null; // short git head of the worktree
   state: StateJson | null; // the validated file, verbatim
