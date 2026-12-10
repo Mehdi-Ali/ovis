@@ -27,6 +27,7 @@ import { paneTranscript } from "./conversation.ts";
 import { ConversationUnavailable } from "./conversation-shared.ts";
 import type { ShellAgentLocator } from "./shell-agent.ts";
 import { handleAgentsRequest } from "./agents-routes.ts";
+import { handleConductorDashboardRequest } from "./conductor-dashboard.ts";
 import type { AgentDetector } from "./agent-catalog-detect.ts";
 import { handleAgentCatalogRequest } from "./agent-catalog-routes.ts";
 import { type AgentInstaller, INSTALL_PATH, SIGN_IN_PATH } from "./agent-catalog-install.ts";
@@ -881,6 +882,9 @@ export async function handleRequest(request: Request, ctx: ServerContext): Promi
 
   const agentsResponse = await handleAgentsRequest(request, pathname, shellAgents, agentOffered);
   if (agentsResponse) return agentsResponse;
+  // local patch: Conductor dashboard, inert unless OVIS_CONDUCTOR_COLLECTOR is set
+  const conductorResponse = await handleConductorDashboardRequest(request, pathname, readOnly, { snapshot: clientSnapshot, usage: ctx.services.usageAccounts });
+  if (conductorResponse) return conductorResponse;
 
   const installResponse = await agentInstaller.handle(request, pathname);
   if (installResponse) return installResponse;
