@@ -1,0 +1,44 @@
+
+[0m[38;2;215;119;87m ▐[0m[38;2;215;119;87m[48;2;0;0;0m▛███▛█   [0m[1mClaude Code [0m[38;2;138;144;149mv2.1.341[0m
+[0m[38;2;215;119;87m▝▜[0m[38;2;215;119;87m[48;2;0;0;0m█████[0m[38;2;215;119;87m█▀  [0m[38;2;138;144;149mSonnet 5.5 · Claude Max[0m
+[0m[38;2;215;119;87m ▝▝   ▝▝   [0m[38;2;138;144;149m~\fixture[0m
+
+
+[0m[38;2;138;144;149m[48;2;15;18;23m❯ [0m[38;2;230;237;243m[48;2;15;18;23mTest fixture. Call the AskUserQuestion tool right now with exactly one question: header 'Fruit', question 'Which fruit should the [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mfixture use for the smoke test?', three options: 'Apple' (description 'Crisp and red, the default choice'), 'Banana' (description [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Soft and yellow'), 'Cherry' (description 'Small and sweet'). No other text or tools before it.[0m[48;2;15;18;23m                                       [0m
+
+[0m[38;2;138;144;149m● [0mDeclined to answer Claude's questions:
+[0m[38;2;138;144;149m  ⎿  · Which fruit should the fixture use for the smoke test? (Apple / Banana / Cherry)[0m
+
+[0m[38;2;138;144;149m[48;2;15;18;23m❯ [0m[38;2;230;237;243m[48;2;15;18;23mTest fixture. Call the AskUserQuestion tool right now with exactly one question, multiSelect true: header 'Toppings', question 'Which[0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mtoppings should the fixture pizza have?', four options: 'Mushrooms' (description 'Earthy'), 'Olives' (description 'Salty'), [0m[48;2;15;18;23m          [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Peppers' (description 'Sweet and crunchy'), 'Onions' (description 'Sharp'). No other text or tools before it.[0m[48;2;15;18;23m                        [0m
+
+[0m[38;2;138;144;149m● [0mDeclined to answer Claude's questions:
+[0m[38;2;138;144;149m  ⎿  · Which toppings should the fixture pizza have? (Mushrooms / Olives / Peppers / Onions)[0m
+
+[0m[38;2;138;144;149m[48;2;15;18;23m❯ [0m[38;2;230;237;243m[48;2;15;18;23mTest fixture. Call the AskUserQuestion tool right now with exactly three questions. Q1: header 'Device', question 'Which device shows[0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mthe problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms', [0m[48;2;15;18;23m       [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mmultiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes [0m[48;2;15;18;23m     [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mitself'), 'Freeze' (description 'Stops responding'). Q3: header 'Urgency', question 'How urgent is the fix for the fixture, given [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mthat this question is deliberately long enough to wrap over more than one line of a normal terminal pane so the wrapped layout is [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mcaptured too?', options 'Now' (description 'Drop everything'), 'Later' (description 'Next week'). No other text or tools before it.[0m[48;2;15;18;23m   [0m
+[0m[38;2;138;144;149m  ⎿  [0m[1m[38;2;138;144;149m1[0m[38;2;138;144;149m skill available[0m
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [0m[1mAsk  [0mDevice ✔   Symptoms ✔   Urgency ✔  [0m[1m[7m Submit [0m
+
+  [0m[1mDevice:[0m    Phone
+  [0m[1mSymptoms:[0m  Slow
+  [0m[1mUrgency:   [0mNow
+       
+  [0m[38;2;57;197;207m❯[0m [0m[38;2;138;144;149m1. [0m[38;2;57;197;207mSubmit answers[0m
+    [0m[38;2;138;144;149m2. [0mCancel
+    
+  [0m[38;2;138;144;149m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel[0m
+  

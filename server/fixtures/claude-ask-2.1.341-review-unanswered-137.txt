@@ -1,0 +1,42 @@
+  'Sidebar' (description 'Navigation on the left', preview = an ASCII mockup of about 8 lines with a left sidebar box) and 'Tabs'
+  (description 'Navigation on top', preview = an ASCII mockup of about 8 lines with a top tab bar).
+
+● I compared a sidebar layout and a tabs layout for the settings page. Both fit, so the choice is yours.
+
+● Answered Claude's questions:
+  ⎿  · Which layout should the settings page use? → Tabs
+
+● You picked Tabs. The AskUserQuestion schema I have has no preview field on options, so I left out the ASCII mockups and sent only the
+  label and description for each.
+
+✻ Brewed for 5s · done 1:21 PM
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly four questions. Q1: header 'Device', question 'Which device shows
+  the problem?', options 'Phone' (description 'Android or iOS, whichever the fixture user happens to hold'), 'Laptop' (description
+  'Windows or Mac'). Q2: header 'Symptoms', multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes
+  long'), 'Crash' (description 'Closes itself'), 'Freeze' (description 'Stops responding'). Q3: header 'Urgency', question 'How urgent
+  is the fix for the fixture, given that this question is deliberately long enough to wrap?', options 'Now' (description 'Drop
+  everything'), 'Later' (description 'Next week'). Q4: header 'Reporter', question 'Who reported it?', options 'Customer' (description
+  'From support'), 'Staff' (description 'Internal'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which device shows the problem? (Phone / Laptop)
+     · Which symptoms do you see? (Slow / Crash / Freeze)
+     · How urgent is the fix for the fixture, given that this question is deliberately long enough to wrap? (Now / Later)
+     · Who reported it? (Customer / Staff)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly two questions. Q1: header 'Device', question 'Which device shows
+  the problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms',
+  multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes
+  itself'), 'Freeze' (description 'Stops responding'). No other text or tools before it.
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask  Device   Symptoms   Submit
+
+  Device:    Not answered
+  Symptoms:  Not answered
+
+  ❯ 1. Submit answers
+    2. Cancel
+
+  ↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel

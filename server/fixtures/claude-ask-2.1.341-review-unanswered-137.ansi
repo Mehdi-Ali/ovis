@@ -1,0 +1,44 @@
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Sidebar' (description 'Navigation on the left', preview = an ASCII mockup of about 8 lines with a left sidebar box) and 'Tabs' [0m[48;2;15;18;23m       [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m(description 'Navigation on top', preview = an ASCII mockup of about 8 lines with a top tab bar).[0m[48;2;15;18;23m                                      [0m
+
+[0m[38;2;230;237;243m●[0m I compared a sidebar layout and a tabs layout for the settings page. Both fit, so the choice is yours.
+
+[0m[38;2;138;144;149m● [0mAnswered Claude's questions:
+[0m[38;2;138;144;149m  ⎿  · Which layout should the settings page use? → Tabs[0m
+
+[0m[38;2;230;237;243m● [0mYou picked Tabs. The [0m[38;2;177;185;249mAskUserQuestion [0mschema I have has no [0m[38;2;177;185;249mpreview [0mfield on options, so I left out the ASCII mockups and sent only the
+  label and description for each.
+
+[0m[38;2;138;144;149m✻[0m [0m[38;2;138;144;149mBrewed for 5s · done 1:21 PM[0m
+  
+[0m[38;2;138;144;149m[48;2;15;18;23m❯ [0m[38;2;230;237;243m[48;2;15;18;23mTest fixture. Call the AskUserQuestion tool right now with exactly four questions. Q1: header 'Device', question 'Which device shows [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mthe problem?', options 'Phone' (description 'Android or iOS, whichever the fixture user happens to hold'), 'Laptop' (description [0m[48;2;15;18;23m      [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Windows or Mac'). Q2: header 'Symptoms', multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes [0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mlong'), 'Crash' (description 'Closes itself'), 'Freeze' (description 'Stops responding'). Q3: header 'Urgency', question 'How urgent [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mis the fix for the fixture, given that this question is deliberately long enough to wrap?', options 'Now' (description 'Drop [0m[48;2;15;18;23m          [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23meverything'), 'Later' (description 'Next week'). Q4: header 'Reporter', question 'Who reported it?', options 'Customer' (description [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'From support'), 'Staff' (description 'Internal'). No other text or tools before it.[0m[48;2;15;18;23m                                                   [0m
+
+[0m[38;2;138;144;149m●[0m Declined to answer Claude's questions:
+[0m[38;2;138;144;149m  ⎿  · Which device shows the problem? (Phone / Laptop)[0m
+     [0m[38;2;138;144;149m· Which symptoms do you see? (Slow / Crash / Freeze)[0m
+     [0m[38;2;138;144;149m· How urgent is the fix for the fixture, given that this question is deliberately long enough to wrap? (Now / Later)[0m
+     [0m[38;2;138;144;149m· Who reported it? (Customer / Staff)[0m
+
+[0m[38;2;138;144;149m[48;2;15;18;23m❯ [0m[38;2;230;237;243m[48;2;15;18;23mTest fixture. Call the AskUserQuestion tool right now with exactly two questions. Q1: header 'Device', question 'Which device shows [0m[48;2;15;18;23m   [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mthe problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms', [0m[48;2;15;18;23m        [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mmultiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes [0m[48;2;15;18;23m      [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mitself'), 'Freeze' (description 'Stops responding'). No other text or tools before it.[0m[48;2;15;18;23m                                                 [0m
+
+─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  [0m[1mAsk[0m  Device   Symptoms  [0m[1m[7m Submit [0m
+
+  [0m[1mDevice:[0m    [0m[38;2;138;144;149mNot answered[0m
+  [0m[1mSymptoms:[0m  [0m[38;2;138;144;149mNot answered[0m  
+
+  [0m[38;2;57;197;207m❯[0m [0m[38;2;138;144;149m1. [0m[38;2;57;197;207mSubmit answers[0m
+    [0m[38;2;138;144;149m2. [0mCancel
+
+  [0m[38;2;138;144;149m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel[0m
+  
+    
