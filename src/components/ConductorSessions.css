@@ -71,7 +71,8 @@
 .conductor-line {
   display: flex;
   min-width: 0;
-  white-space: nowrap;
+  /* pre, not nowrap: a flex item drops its leading space, and " · " needs it */
+  white-space: pre;
 }
 
 .conductor-ellipsis {

@@ -26,7 +26,7 @@ export function Ring({ pct }: { pct: number | null }) {
     <span className="conductor-ring">
       <svg viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r="15.5" pathLength={100} />
-        {pct !== null && <circle className="is-done" cx="18" cy="18" r="15.5" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, pct))} 100`} />}
+        {pct !== null && pct > 0 && <circle className="is-done" cx="18" cy="18" r="15.5" pathLength={100} strokeDasharray={`${Math.max(0, Math.min(100, pct))} 100`} />}
       </svg>
       <span className="conductor-ring-text">{pct === null ? "–" : `${Math.round(pct)}%`}</span>
     </span>
