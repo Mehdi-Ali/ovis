@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import type { ConductorDashboardResponse, ConductorSession, MergedQuestion } from "../../shared/conductor-dashboard.ts";
 import { kTokens, latestDecisions, sessionTone } from "../lib/conductorDashboard.ts";
 import { useT, type Translate } from "../lib/i18n.ts";
-import { cacheWord, Ring, stepWord, ToneMark, toneWord } from "./ConductorSessions.tsx";
+import { cacheWord, Ring, ToneMark, toneWord } from "./ConductorSessions.tsx";
 
 type Configured = Extract<ConductorDashboardResponse, { configured: true }>;
 
@@ -35,7 +35,6 @@ export function ConductorSessionDetail({ session, response, onOpen, onClose }: {
   const pane = openPane(session, response.panes);
   const pct = live !== null && live.ctx !== null && live.line !== null && live.line > 0 ? Math.min(100, Math.round((live.ctx / live.line) * 100)) : null;
   const decisions = state === null ? [] : latestDecisions(session.title, state.decisions);
-  const step = progress === null ? null : stepWord(t, progress);
   return (
     <article className="conductor-detail" aria-label={session.title}>
       <header className="conductor-detail-top">
@@ -52,6 +51,7 @@ export function ConductorSessionDetail({ session, response, onOpen, onClose }: {
           {pct !== null && <span className="conductor-bar" role="meter" aria-label={t("Context against the relay line")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-valuetext={`${pct}%`}><span className="conductor-bar-fill" style={{ width: `${pct}%` }} /></span>}
         </div>
       )}
+      {session.parked !== null && <p className="conductor-muted conductor-wrap">{session.parked}</p>}
       {session.stateNote !== null && <p className="conductor-muted">{session.stateNote}</p>}
       {session.stateErrors.map((line) => <p key={line} className="conductor-muted conductor-wrap">{line}</p>)}
       {session.warnings.length > 0 && <p className="conductor-muted">{session.warnings.join(", ")}</p>}
@@ -59,7 +59,7 @@ export function ConductorSessionDetail({ session, response, onOpen, onClose }: {
         <Section title={t("Now")}>
           <div className="conductor-now"><Ring pct={progress.stepPct} /><div className="conductor-now-text">
             <span className="conductor-wrap">{progress.milestoneTitle} <small className="conductor-plan">{progress.milestoneId}</small></span>
-            {step !== null && progress.step !== null && progress.steps !== null && <span className="conductor-sub">{t("step {n} of {total}", { n: progress.step, total: progress.steps })}</span>}
+            {progress.step !== null && progress.steps !== null && <span className="conductor-sub">{t("step {n} of {total}", { n: progress.step, total: progress.steps })}</span>}
             {state.current?.inFlight !== undefined && <span className="conductor-sub conductor-wrap">{state.current.inFlight}</span>}
             <span className="conductor-sub">{t("plan {done} of {total}", { done: progress.planDone, total: progress.planTotal })}</span>
           </div></div>

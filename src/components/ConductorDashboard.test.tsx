@@ -21,7 +21,7 @@ const session = (title: string, extra: Partial<ConductorSession> = {}): Conducto
 const sessions: ConductorSession[] = [
   session("Zeta working", { live: live("s2", "busy"), state: null, stateNote: "no work state", progress: null }),
   session("Treasure", { live: live("s1", "idle"), herdr: { paneId: "p1", agentStatus: "idle", workspaceId: "w", tabId: "t" }, state, progress: progress(3, 4, 50), questions: [question("q1", "asked", { recommended: "yes", options: ["yes", "no"] })] }),
-  session("Auth", { parked: "parked", live: live("s3", "idle", { cacheLeftMin: 0 }) }),
+  session("Auth", { parked: "waits for the EOS HUD commit", live: live("s3", "idle", { cacheLeftMin: 0 }) }),
   session("Broken", { live: live("s4", "idle"), stateNote: "state.json invalid", stateErrors: ["milestones: required"] }),
   session("Stale", { live: live("s5", "idle"), stateNote: "may be stale", progress: progress(1, 2, 50) }),
   session("Ghost", { live: null, stateNote: "no work state" }),
@@ -52,6 +52,10 @@ const render = (props: Partial<ConductorDashboardProps> = {}): string => {
   }
 };
 
+const allRows = (html: string): string[] => html.match(/<li><button(?:(?!<\/button>)[\s\S])*<\/button><\/li>/g) ?? [];
+const rowOf = (html: string, title: string): string => allRows(html).find((row) => row.includes(`conductor-title">${title}</span>`)) ?? "";
+const rowText = (row: string): string => row.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+
 describe("ConductorDashboard", () => {
   it("lists sessions, waiting first", () => {
     const html = render();
@@ -60,20 +64,51 @@ describe("ConductorDashboard", () => {
     expect(html.indexOf("Zeta working")).toBeLessThan(html.indexOf("Auth"));
   });
 
-  it("shows the state notes", () => {
-    const html = render();
-    expect(html).toContain("state.json invalid");
-    expect(html).toContain("no work state");
-    expect(html).toContain("not running");
+  it("keeps the state notes off the rows", () => {
+    const rows = allRows(render());
+    expect(rows.length).toBe(sessions.length);
+    for (const row of rows) {
+      expect(rowText(row)).not.toContain("may be stale");
+      expect(rowText(row)).not.toContain("no work state");
+      expect(rowText(row)).not.toContain("state.json invalid");
+    }
+    expect(rowText(rowOf(render(), "Ghost"))).toContain("not running");
   });
 
-  it("shows may be stale", () => {
-    expect(render()).toContain("may be stale");
+  it("shows the state notes on the detail screen", () => {
+    expect(render({ wide: true, start: { selected: "Broken" } })).toContain("state.json invalid");
+    expect(render({ wide: true, start: { selected: "Ghost" } })).toContain("no work state");
+    expect(render({ wide: true, start: { selected: "Stale" } })).toContain("may be stale");
+  });
+
+  it("shows the milestone and its fraction without a word step or the plan code", () => {
+    const text = rowText(rowOf(render(), "Treasure"));
+    expect(text).toContain("Treasure map · 3/4");
+    expect(text).not.toContain("step");
+    expect(text).not.toContain("M3");
+  });
+
+  it("names the cache only when it is cold", () => {
+    const html = render();
+    const warm = rowText(rowOf(html, "Treasure"));
+    expect(warm).toContain("242k · 58m");
+    expect(warm).not.toContain("cache");
+    const cold = rowOf(html, "Auth");
+    expect(rowText(cold)).toContain("242k · cache cold");
+    expect(cold).toContain('<span class="conductor-cold">cache cold</span>');
+  });
+
+  it("puts the parked text on line 2 and the word parked on the mark", () => {
+    const html = render();
+    const row = rowOf(html, "Auth");
+    expect(row).toMatch(/<span class="conductor-tone-label">parked<\/span>/);
+    expect(row).toContain('<span class="conductor-sub conductor-line"><span class="conductor-ellipsis">waits for the EOS HUD commit</span></span>');
+    expect(render({ wide: true, start: { selected: "Auth" } })).toMatch(/conductor-detail[\s\S]*conductor-muted conductor-wrap">waits for the EOS HUD commit</);
   });
 
   it("shows step and percent", () => {
-    const row = /<li><button[^>]*>(?:(?!<\/button>)[\s\S])*Treasure(?:(?!<\/button>)[\s\S])*<\/button><\/li>/.exec(render())?.[0] ?? "";
-    expect(row).toContain("step 3/4");
+    const row = rowOf(render(), "Treasure");
+    expect(row).toContain("3/4");
     expect(row).toContain("50%");
     expect(row).toContain("242k");
     const empty = render({ data: response({}, doc([session("Fresh", { live: live("s9", "idle", { ctx: null, line: null, pct: null, model: null, ttl: null, idleMin: null, cacheLeftMin: null, lastTurnAt: null }) })])) });
@@ -111,9 +146,9 @@ describe("ConductorDashboard", () => {
     expect(html).toContain("<code>q-gone</code>");
   });
 
-  it("long titles wrap", () => {
+  it("long titles truncate on one line", () => {
     const long = "A".repeat(80);
-    expect(render({ data: response({}, doc([session(long)])) })).toContain(`<span class="conductor-title conductor-wrap">${long}</span>`);
+    expect(render({ data: response({}, doc([session(long)])) })).toContain(`<span class="conductor-title">${long}</span>`);
   });
 
   it("Open in Ovis is disabled without a pane", () => {

@@ -48,10 +48,14 @@
 }
 
 .conductor-title {
+  flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
   color: var(--text-strong);
   font-size: var(--fs-md);
   font-weight: var(--fw-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .conductor-wrap {
@@ -64,12 +68,28 @@
   font-variant-numeric: var(--font-numeric);
 }
 
-.conductor-plan {
-  font-size: var(--fs-meta);
+.conductor-line {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
 }
 
-.conductor-note {
-  font-style: italic;
+.conductor-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.conductor-tail {
+  flex: none;
+}
+
+.conductor-cold {
+  color: var(--danger-text);
+}
+
+.conductor-plan {
+  font-size: var(--fs-meta);
 }
 
 .conductor-tone {
@@ -83,15 +103,15 @@
 }
 
 .conductor-tone.is-waiting {
-  color: var(--status-blocked);
+  color: var(--conductor-waiting);
 }
 
 .conductor-tone.is-working {
-  color: var(--status-working);
+  color: var(--conductor-working);
 }
 
 .conductor-tone.is-idle {
-  color: var(--status-idle);
+  color: var(--conductor-idle);
 }
 
 .conductor-dot {
@@ -125,7 +145,7 @@
 }
 
 .conductor-ring .is-done {
-  stroke: var(--status-working);
+  stroke: var(--conductor-ring);
   stroke-linecap: round;
 }
 

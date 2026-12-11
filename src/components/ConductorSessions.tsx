@@ -5,10 +5,10 @@ import { useT, type Translate } from "../lib/i18n.ts";
 
 type Configured = Extract<ConductorDashboardResponse, { configured: true }>;
 
-/** the written state: the server's own `parked` text, else the tone's word, so no state is told by colour alone */
+/** the written state, so no state is told by colour alone: a parked session says `parked`, its text lives on line 2 and the detail */
 export function toneWord(t: Translate, session: ConductorSession, tone: Tone): string {
   if (tone === "waiting") return t("waits on you");
-  if (session.parked !== null) return session.parked;
+  if (session.parked !== null) return t("parked");
   return tone === "working" ? t("working") : t("idle");
 }
 
@@ -39,34 +39,40 @@ export function cacheWord(t: Translate, minutes: number | null): string {
   return minutes <= 0 ? t("cache cold") : t("cache {n}m", { n: Math.round(minutes) });
 }
 
-export function stepWord(t: Translate, progress: NonNullable<ConductorSession["progress"]>): string | null {
-  return progress.step !== null && progress.steps !== null ? t("step {n}/{total}", { n: progress.step, total: progress.steps }) : null;
+/** line 3 of a row: the context, then the cache minutes while it is warm, `cache cold` in the danger colour once it is not */
+function Usage({ live }: { live: NonNullable<ConductorSession["live"]> }) {
+  const t = useT();
+  const { cacheLeftMin } = live;
+  return (
+    <span className="conductor-sub conductor-line">
+      <span>{kTokens(live.ctx)}</span>
+      {cacheLeftMin !== null && <span>{" · "}{cacheLeftMin <= 0 ? <span className="conductor-cold">{t("cache cold")}</span> : `${Math.round(cacheLeftMin)}m`}</span>}
+    </span>
+  );
 }
 
 function Row({ session, response, selected, onSelect }: { session: ConductorSession; response: Configured; selected: boolean; onSelect(title: string): void }) {
   const t = useT();
   const tone = sessionTone(session, response.panes);
   const { progress, live } = session;
-  const step = progress === null ? null : stepWord(t, progress);
+  const fraction = progress !== null && progress.step !== null && progress.steps !== null ? ` · ${progress.step}/${progress.steps}` : null;
+  const second = progress !== null ? progress.milestoneTitle : session.parked;
   return (
     <li>
       <button type="button" className={`conductor-row${selected ? " is-selected" : ""}`} aria-current={selected ? "true" : undefined} onClick={() => onSelect(session.title)}>
         <Ring pct={progress?.stepPct ?? null} />
         <span className="conductor-row-main">
           <span className="conductor-row-head">
-            <span className="conductor-title conductor-wrap">{session.title}</span>
+            <span className="conductor-title">{session.title}</span>
             <ToneMark tone={tone} label={toneWord(t, session, tone)} />
           </span>
-          {progress !== null && (
-            <span className="conductor-sub conductor-wrap">
-              {progress.milestoneTitle}{step !== null && ` · ${step}`} <small className="conductor-plan">{progress.milestoneId}</small>
+          {second !== null && (
+            <span className="conductor-sub conductor-line">
+              <span className="conductor-ellipsis">{second}</span>
+              {fraction !== null && <span className="conductor-tail">{fraction}</span>}
             </span>
           )}
-          <span className="conductor-sub">
-            {live === null ? t("not running") : `${kTokens(live.ctx)} · ${cacheWord(t, live.cacheLeftMin)}`}
-          </span>
-          {session.stateNote !== null && <span className="conductor-sub conductor-note">{session.stateNote}</span>}
-          {session.warnings.length > 0 && <span className="conductor-sub conductor-note">{session.warnings.join(", ")}</span>}
+          {live === null ? <span className="conductor-sub conductor-line">{t("not running")}</span> : <Usage live={live} />}
         </span>
       </button>
     </li>

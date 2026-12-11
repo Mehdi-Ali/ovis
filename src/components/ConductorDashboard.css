@@ -1,4 +1,8 @@
 .conductor {
+  --conductor-ring: var(--accent);
+  --conductor-waiting: var(--status-blocked);
+  --conductor-working: var(--status-done);
+  --conductor-idle: var(--status-idle);
   position: fixed;
   inset: 0;
   z-index: var(--z-header);
@@ -86,7 +90,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--status-working);
+  background: var(--conductor-ring);
 }
 
 .conductor-tabs {

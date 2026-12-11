@@ -2831,15 +2831,20 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   while it is open. From `769px` there is no bar: the three tabs are three columns and the selected
   session's detail is a fourth column at double width.
 - A session row is a progress ring (the current milestone's step percent, a dash when there is
-  none), the title (wraps, never truncates), a state mark with its written word, the milestone and
-  its step, the context in k tokens with the cache minutes, and the note the collector set (`no work
-  state`, `state.json invalid`, `may be stale`). A session that is not running says so. Waiting
-  sorts first, then working, then the rest, each by title.
-- State tokens: waits on you is `--status-blocked` (its tint behind the Waiting group), working
-  `--status-working`, idle `--status-idle`. The accent colour is never a state colour, and a state
-  is never told by colour alone: the dot is filled for waits and working, an outline for idle, and
-  every dot has its word beside it (`waits on you`, `working`, `idle`, or the session's `parked`
-  text). No colour literal in the page's CSS.
+  none) and at most three lines, each on one line that never wraps. Line 1: the title (ellipsis)
+  and the state mark with its written word. Line 2: the milestone title (ellipsis) and ` · 3/4`
+  when there is progress, else the session's parked text. Line 3: the context in k tokens and the
+  cache minutes (`242k · 58m`), with `cache cold` in `--danger-text` once the cache is cold. No
+  plan code, no word `step` and no collector note on the row: the detail screen keeps them (`no
+  work state`, `state.json invalid`, `may be stale`, the parked text). A session that is not
+  running says so. Waiting sorts first, then working, then the rest, each by title.
+- State tokens, four page-level properties on `.conductor`: `--conductor-waiting` is
+  `--status-blocked` (its tint behind the Waiting group), `--conductor-working` `--status-done`,
+  `--conductor-idle` `--status-idle`, and `--conductor-ring` the accent, for the progress ring and
+  bars only (several palettes make `--status-working` grey). The accent is never a state colour,
+  and a state is never told by colour alone: the dot is filled for waits and working, an outline
+  for idle and parked, and every dot has its word beside it (`waits on you`, `working`, `idle`,
+  `parked`). No colour literal in the page's CSS.
 - The data comes from the server as it is: titles, question text and the collector's notes are
   shown verbatim, not translated. A source that failed shows its own muted line in its place; a
   collector that gave no document shows its error with the plan limits and the waiting panes still
