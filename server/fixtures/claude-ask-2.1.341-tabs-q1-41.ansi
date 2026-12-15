@@ -1,0 +1,44 @@
+
+[0m[38;2;138;144;149m✻ Brewed for 5s · done 1:21 PM[0m
+
+[0m[38;2;138;144;149m[48;2;15;18;23m❯ [0m[38;2;230;237;243m[48;2;15;18;23mTest fixture. Call the [0m[48;2;15;18;23m              [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mAskUserQuestion tool right now with [0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mexactly four questions. Q1: header [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Device', question 'Which device [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mshows the problem?', options 'Phone'[0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m(description 'Android or iOS, [0m[48;2;15;18;23m       [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mwhichever the fixture user happens [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mto hold'), 'Laptop' (description [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Windows or Mac'). Q2: header [0m[48;2;15;18;23m       [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Symptoms', multiSelect true, [0m[48;2;15;18;23m       [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mquestion 'Which symptoms do you [0m[48;2;15;18;23m     [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23msee?', options 'Slow' (description [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Takes long'), 'Crash' (description [0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Closes itself'), 'Freeze' [0m[48;2;15;18;23m          [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m(description 'Stops responding'). [0m[48;2;15;18;23m   [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mQ3: header 'Urgency', question 'How [0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23murgent is the fix for the fixture, [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mgiven that this question is [0m[48;2;15;18;23m         [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mdeliberately long enough to wrap?', [0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23moptions 'Now' (description 'Drop [0m[48;2;15;18;23m    [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23meverything'), 'Later' (description [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'Next week'). Q4: header 'Reporter',[0m[48;2;15;18;23m [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mquestion 'Who reported it?', [0m[48;2;15;18;23m        [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23moptions 'Customer' (description [0m[48;2;15;18;23m     [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m'From support'), 'Staff' [0m[48;2;15;18;23m            [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23m(description 'Internal'). No other [0m[48;2;15;18;23m  [0m
+[0m[48;2;15;18;23m  [0m[38;2;230;237;243m[48;2;15;18;23mtext or tools before it.[0m[48;2;15;18;23m             [0m
+
+───────────────────────────────────────
+  [0m[1mAsk[0m [0m[1m[7m Device [0m  Symptoms   Urgency
+   Reporter   Submit
+
+  Which device shows the problem?
+  [0m[38;2;57;197;207m❯[0m [0m[38;2;138;144;149m1.[0m [0m[38;2;57;197;207mPhone[0m
+       [0m[38;2;138;144;149mAndroid or iOS, whichever the [0m
+       [0m[38;2;138;144;149mfixture user happens to hold[0m
+    [0m[38;2;138;144;149m2.[0m Laptop
+       [0m[38;2;138;144;149mWindows or Mac[0m
+    [0m[38;2;138;144;149m3. Type something else[0m
+
+  [0m[38;2;138;144;149menter to select · esc to cancel[0m

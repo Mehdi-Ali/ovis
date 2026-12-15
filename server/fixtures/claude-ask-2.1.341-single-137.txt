@@ -1,0 +1,46 @@
+
+ ▐▛███▛█   Claude Code v2.1.341
+▝▜██████▀  Sonnet 5.5 · Claude Max
+ ▝▝   ▝▝   ~\fixture
+
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question: header 'Fruit', question 'Which fruit should the
+  fixture use for the smoke test?', three options: 'Apple' (description 'Crisp and red, the default choice'), 'Banana' (description
+  'Soft and yellow'), 'Cherry' (description 'Small and sweet'). No other text or tools before it.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Fruit
+
+  Which fruit should the fixture use for the smoke test?
+  ❯ 1. Apple
+       Crisp and red, the default choice
+    2. Banana
+       Soft and yellow
+    3. Cherry
+       Small and sweet
+    4. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

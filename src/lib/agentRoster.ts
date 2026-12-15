@@ -33,7 +33,7 @@ export function agentRoster(machines: readonly Machine[], options: AgentRosterOp
     const agents = sidebarAgents(machine.snapshot);
     return nestHelpers(options.byActivity ? activityOrder(agents, (entry) => entry.pane, options.seqs(machine.id)) : agents).map((entry): AgentRow => ({ machine, entry }));
   });
-  return splitPinnedRows(rows, options.pinned, ({ machine, entry }) => sidebarPinKey(machine.id, entry.pane.pane_id));
+  return splitPinnedRows(rows, options.pinned, ({ machine, entry }) => sidebarPinKey(machine.id, entry.pane.pane_id), ({ entry }) => [entry.pane.label?.trim(), entry.agent?.title?.trim(), entry.pane.title?.trim()]);
 }
 
 /**

@@ -1,0 +1,43 @@
+● Answered Claude's questions:
+  ⎿  · Which toppings should the
+     fixture pizza have? → Mushrooms
+
+● Picked: Mushrooms.
+
+✻ Cogitated for 2s · done 1:24 PM
+
+❯ Test fixture. Call the
+  AskUserQuestion tool right now with
+  exactly two questions. Q1: header
+  'Device', question 'Which device
+  shows the problem?', options 'Phone'
+  (description 'Android or iOS'),
+  'Laptop' (description 'Windows or
+  Mac'). Q2: header 'Symptoms',
+  multiSelect true, question 'Which
+  symptoms do you see?', options
+  'Slow' (description 'Takes long'),
+  'Crash' (description 'Closes
+  itself'), 'Freeze' (description
+  'Stops responding'). No other text
+  or tools before it.
+
+───────────────────────────────────────
+  Ask  Device   Symptoms   Submit
+
+  Which device shows the problem?
+    1. Phone
+       Android or iOS
+    2. Laptop
+       Windows or Mac
+  ❯ 3. A refurbished tablet that my
+       cousin lent me last spring,
+       the one with the cracked
+       corner and a keyboard case,
+       which only shows the problem
+       when it is charging and the
+       screen is rotated to
+       landscape
+
+  enter to submit · ctrl+g to edit in
+  Notepad · esc to cancel

@@ -1,0 +1,44 @@
+
+❯ Test fixture. Call the
+  AskUserQuestion tool right now with
+  exactly four questions. Q1: header
+  'Device', question 'Which device
+  shows the problem?', options 'Phone'
+  (description 'Android or iOS,
+  whichever the fixture user happens
+  to hold'), 'Laptop' (description
+  'Windows or Mac'). Q2: header
+  'Symptoms', multiSelect true,
+  question 'Which symptoms do you
+  see?', options 'Slow' (description
+  'Takes long'), 'Crash' (description
+  'Closes itself'), 'Freeze'
+  (description 'Stops responding').
+  Q3: header 'Urgency', question 'How
+  urgent is the fix for the fixture,
+  given that this question is
+  deliberately long enough to wrap?',
+  options 'Now' (description 'Drop
+  everything'), 'Later' (description
+  'Next week'). Q4: header 'Reporter',
+  question 'Who reported it?',
+  options 'Customer' (description
+  'From support'), 'Staff'
+  (description 'Internal'). No other
+  text or tools before it.
+
+───────────────────────────────────────
+  Ask  Device ✔   Symptoms   Urgency
+   Reporter   Submit
+
+  Which symptoms do you see?
+  ❯ 1. [ ] Slow
+           Takes long
+    2. [ ] Crash
+           Closes itself
+    3. [ ] Freeze
+           Stops responding
+    4. [ ] Type something else
+       Next
+
+  space to toggle · esc to cancel

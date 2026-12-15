@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { isWorkspacePinKey, loadSidebarPins, movedSidebarPins, pinnedGroupIds, pinnedWorkspaceIds, pruneSidebarPins, pruneWorkspacePins, reorderWorkspacePins, sidebarPinKey, splitPinnedGroups, splitPinnedRows, toggleSidebarPin, workspacePinKey } from "./sidebarPins.ts";
+import { ALWAYS_PINNED_TITLES, isWorkspacePinKey, loadSidebarPins, movedSidebarPins, pinnedGroupIds, pinnedWorkspaceIds, pruneSidebarPins, pruneWorkspacePins, reorderWorkspacePins, sidebarPinKey, splitPinnedGroups, splitPinnedRows, toggleSidebarPin, workspacePinKey } from "./sidebarPins.ts";
 
 describe("sidebar agent pins", () => {
   it("moves workspace pins in both directions without moving other pin slots", () => {
@@ -151,5 +151,25 @@ describe("a pane moved under a new ID (#1503)", () => {
     const unpinned = ["pc:w1:p2"];
     expect(movedSidebarPins(unpinned, "pc", "w1:p1", "w2:p1")).toBe(unpinned);
     expect(movedSidebarPins(["pc:w1:p1", "pc:w2:p1"], "pc", "w1:p1", "w2:p1")).toEqual(["pc:w2:p1"]);
+  });
+
+  it("always pins a pane titled Conductor with no stored key", () => {
+    const rows = [{ id: "pc:p1", title: "Conductor" }, { id: "pc:p2", title: "Other" }, { id: "pc:p3", title: "Stored" }];
+    const split = splitPinnedRows(rows, ["pc:p3"], (row) => row.id, (row) => [row.title]);
+    expect(ALWAYS_PINNED_TITLES).toEqual(["Conductor"]);
+    expect(split.pinned.map((row) => row.id)).toEqual(["pc:p1", "pc:p3"]);
+    expect(split.rest.map((row) => row.id)).toEqual(["pc:p2"]);
+  });
+
+  it("does not pin other titles", () => {
+    const rows = [{ id: "pc:p1", title: "Conductor 2" }, { id: "pc:p2", title: "conductor" }];
+    expect(splitPinnedRows(rows, [], (row) => row.id, (row) => [row.title]).pinned).toEqual([]);
+  });
+
+  it("keeps the Conductor pinned when its pane id changes", () => {
+    for (const id of ["pc:p1", "pc:p9"]) {
+      const split = splitPinnedRows([{ id, title: "Conductor" }, { id: "pc:x", title: "Other" }], [], (row) => row.id, (row) => [row.title]);
+      expect(split.pinned.map((row) => row.id)).toEqual([id]);
+    }
   });
 });

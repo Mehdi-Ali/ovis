@@ -1,0 +1,46 @@
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question: header 'Fruit', question 'Which fruit should the
+  fixture use for the smoke test?', three options: 'Apple' (description 'Crisp and red, the default choice'), 'Banana' (description
+  'Soft and yellow'), 'Cherry' (description 'Small and sweet'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which fruit should the fixture use for the smoke test? (Apple / Banana / Cherry)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly one question, multiSelect true: header 'Toppings', question 'Which
+  toppings should the fixture pizza have?', four options: 'Mushrooms' (description 'Earthy'), 'Olives' (description 'Salty'),
+  'Peppers' (description 'Sweet and crunchy'), 'Onions' (description 'Sharp'). No other text or tools before it.
+
+● Declined to answer Claude's questions:
+  ⎿  · Which toppings should the fixture pizza have? (Mushrooms / Olives / Peppers / Onions)
+
+❯ Test fixture. Call the AskUserQuestion tool right now with exactly three questions. Q1: header 'Device', question 'Which device shows
+  the problem?', options 'Phone' (description 'Android or iOS'), 'Laptop' (description 'Windows or Mac'). Q2: header 'Symptoms',
+  multiSelect true, question 'Which symptoms do you see?', options 'Slow' (description 'Takes long'), 'Crash' (description 'Closes
+  itself'), 'Freeze' (description 'Stops responding'). Q3: header 'Urgency', question 'How urgent is the fix for the fixture, given
+  that this question is deliberately long enough to wrap over more than one line of a normal terminal pane so the wrapped layout is
+  captured too?', options 'Now' (description 'Drop everything'), 'Later' (description 'Next week'). No other text or tools before it.
+  ⎿  1 skill available
+
+● Declined to answer Claude's questions:
+  ⎿  · Which device shows the problem? (Phone / Laptop)
+     · Which symptoms do you see? (Slow / Crash / Freeze)
+     · How urgent is the fix for the fixture, given that this question is deliberately long enough to wrap over more than one line of a
+     normal terminal pane so the wrapped layout is captured too? (Now / Later)
+
+❯ Test fixture. First write two short sentences explaining that you compared two layouts. Then call the AskUserQuestion tool with
+  exactly one question: header 'Layout', question 'Which layout should the settings page use?', two options, each WITH a preview field:
+  'Sidebar' (description 'Navigation on the left', preview = an ASCII mockup of about 8 lines with a left sidebar box) and 'Tabs'
+  (description 'Navigation on top', preview = an ASCII mockup of about 8 lines with a top tab bar).
+
+● I compared a sidebar layout and a tabs layout for the settings page. Both fit, so the choice is yours.
+
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  Ask · Layout
+
+  Which layout should the settings page use?
+  ❯ 1. Sidebar
+       Navigation on the left
+    2. Tabs
+       Navigation on top
+    3. Type something else
+
+  ↑/↓ to navigate · enter to select · esc to cancel

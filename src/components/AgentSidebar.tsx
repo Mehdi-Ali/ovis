@@ -27,7 +27,7 @@ import { useSidebarActivity } from "../lib/sidebarActivity.tsx";
 import { machineFilter } from "../lib/sidebarFilter.ts";
 import { useSidebarFilter } from "../lib/sidebarFilterContext.ts";
 import { useHiddenMachines } from "../lib/hiddenMachines.ts";
-import { currentSidebarPins, pruneSidebarPins, setSidebarPins, sidebarPinKey, subscribeSidebarPins, toggleSidebarPin } from "../lib/sidebarPins.ts";
+import { currentSidebarPins, isAlwaysPinnedTitle, pruneSidebarPins, setSidebarPins, sidebarPinKey, subscribeSidebarPins, toggleSidebarPin } from "../lib/sidebarPins.ts";
 import { PANE_DRAG_TYPE, paneDragData } from "../lib/split.ts";
 import { PanePressContext } from "../lib/paneSubmitContext.ts";
 import { AgentMark, hasAgentMark } from "./AgentMark.tsx";
@@ -368,7 +368,9 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
   }, [foldRequest?.seq]);
   // the PCs this device hides are not in `machines`: their pins are kept, not taken for gone panes
   const hidden = useHiddenMachines();
+  const alwaysPinned = (row: AgentRow): boolean => [row.entry.pane.label?.trim(), row.entry.agent?.title?.trim(), row.entry.pane.title?.trim()].some(isAlwaysPinnedTitle);
   const togglePin = (key: string): void => {
+    if (allRows.some((row) => rowKey(row) === key && alwaysPinned(row))) return;
     // pins of panes gone from this server leave with a change of the user's, never by themselves: the
     // list is shared, and a pane this page has not seen yet (a PC still loading) is not gone
     const live = new Set(allRows.map(({ machine, entry }) => sidebarPinKey(machine.id, entry.pane.pane_id)));
@@ -584,7 +586,7 @@ export function AgentSidebar({ machines, selectedMachineId, selectedPaneId, stat
   // the empty list's line is a live region that is in the list from its first render, clipped while empty (never
   // display: none), and its words land a frame after it (lib/useAnnouncedText.ts)
   const shownEmpty = useAnnouncedText(rows.length === 0 && !filter.active ? (loading ? t("Loading agents…") : t("No agents running")) : null);
-  const menuPinned = menu !== null && pinned.includes(menu.key);
+  const menuPinned = menu !== null && (pinned.includes(menu.key) || (menuRow !== undefined && alwaysPinned(menuRow)));
   const menuLocked = menu !== null && locked.has(menu.key);
   const menuShown = menuRow === undefined ? null : describe(menuRow);
   // a phone has no tooltip: its sheet says a blocked agent's whole reason, as the row's tooltip does

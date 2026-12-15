@@ -135,6 +135,8 @@ export type ParsedPrompt = InteractivePrompt & {
   };
   piAskForm?: { identity: string; index: number };
   claudeTabs?: { identity: string; index: number };
+  /** Claude Code 2.1.341's question panel (`Ask · header`), which ends in a hint of its own: a question's or its review's */
+  claudeAsk?: true;
   piAskUser?: PiAskUserForm;
   piAskTyping?: true;
   /** what pi-ask's open Other editor holds, as its row shows it */
