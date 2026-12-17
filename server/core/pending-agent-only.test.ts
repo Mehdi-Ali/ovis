@@ -261,13 +261,30 @@ it("judges the process by the last read: a shell that replaced Codex between two
   expect(d.writes).toEqual([]);
 });
 
-// Windows names no foreground program, so which one takes the pane's input cannot be told: comments are refused there
-it("refuses an agent-only message on Windows, even with Codex running under the pane's shell", async () => {
+// Windows names only the pane's shell in front: the agent's own program below that shell, by the process table, is the evidence
+it("sends an agent-only message on Windows when Codex runs under the pane's shell", async () => {
   const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
   Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
   spyOn(gjcRuntime, "recentProcessTable").mockResolvedValue([
     { pid: 41000, parent: 1, path: "C:\\Windows\\pwsh.exe", commandLine: "pwsh.exe" },
     { pid: 41002, parent: 41000, path: "C:\\tools\\codex.exe", commandLine: "codex.exe" },
+  ]);
+  try {
+    const d = delivery({ pid: 41000, name: "pwsh.exe" }, "idle");
+    await d.submit(1, "hold");
+    expect(d.result("submit-result", 1)).toMatchObject({ ok: true });
+  } finally {
+    mock.restore();
+    Object.defineProperty(process, "platform", platform);
+  }
+});
+
+it("refuses an agent-only message on Windows when only a shell runs under the pane's shell", async () => {
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  Object.defineProperty(process, "platform", { configurable: true, value: "win32" });
+  spyOn(gjcRuntime, "recentProcessTable").mockResolvedValue([
+    { pid: 41000, parent: 1, path: "C:\\Windows\\pwsh.exe", commandLine: "pwsh.exe" },
+    { pid: 41003, parent: 41000, path: "C:\\Windows\\cmd.exe", commandLine: "cmd.exe" },
   ]);
   try {
     const d = delivery({ pid: 41000, name: "pwsh.exe" }, "idle");
@@ -277,12 +294,13 @@ it("refuses an agent-only message on Windows, even with Codex running under the 
     }
     expect(d.writes).toEqual([]);
     expect(d.submitted).toEqual([]);
-    // Codex as the pane's own process is no proof either: Windows says nothing of what takes the input
-    mock.restore();
-    const own = delivery({ pid: 41000, name: "codex.exe" }, "idle");
-    await own.submit(3, "hold");
-    expect(own.result("submit-result", 3)).toMatchObject({ ok: false, code: "agent_not_ready" });
+    // an unreadable process table is no evidence either
+    spyOn(gjcRuntime, "recentProcessTable").mockResolvedValue([]);
+    const unread = delivery({ pid: 41000, name: "pwsh.exe" }, "idle");
+    await unread.submit(3, "hold");
+    expect(unread.result("submit-result", 3)).toMatchObject({ ok: false, code: "agent_not_ready" });
   } finally {
+    mock.restore();
     Object.defineProperty(process, "platform", platform);
   }
 });

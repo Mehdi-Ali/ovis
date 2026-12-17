@@ -34,6 +34,9 @@ import { NO_AGENT_MESSAGE, PASTED_NOT_SENT_MESSAGE, submitNotTyped } from "../..
 import { processStartedAtAsync } from "../process-start.ts";
 import { agentProcessInFront } from "../agent-process.ts";
 import { agentProcesses } from "../conversation.ts";
+import { programName } from "../agent-identity.ts";
+import { recentProcessTable } from "../gjc-runtime.ts";
+import { descendantProcesses } from "../windows-processes.ts";
 import { isShellAgentKind, SHELL_AGENTS } from "../shell-agent.ts";
 import { capturePiDeliveryAnchorRetrying, matchPiDeliveries, PiReceiptCapacity, piRecordText, type PiDeliveryAnchor, type PiReceiptReservation } from "../pi-delivery.ts";
 import { isPiProcess, piTranscriptPath, piUnwrittenHeaderId } from "../pi.ts";
@@ -124,6 +127,16 @@ function runsOtherProgram(entry: { name?: string | null; argv0?: string | null; 
   if ((entry.argv?.length ?? 0) > 0 || entry.argv0) return true;
   const name = entry.name?.trim() ?? "";
   return name !== "" && !["node", "bun", "python", "python3"].includes(name);
+}
+/**
+ * Windows: whether `agent`'s own program runs below the pane's shell `shellPid`, by this PC's process table
+ * (windows-processes.ts). A table that cannot be read is no evidence (fail closed).
+ */
+async function windowsAgentBelowShell(shellPid: number, agent: string | null): Promise<boolean> {
+  if (agent === null) return false;
+  const rows = await recentProcessTable();
+  return descendantProcesses(rows, shellPid)
+    .some((child) => runsAgentProgram({ argv: child.argv, argv0: child.argv[0] ?? null, name: programName(child.argv[0] ?? "") }, agent));
 }
 const agentRuns = (identity: PendingIdentity, recognized: boolean): boolean => identity.agent !== null && identity.processPid !== null && recognized;
 const TARGET_CHANGED = { code: "pending_target_changed", message: "The pane's terminal or agent session changed; review the message before sending it again" };
@@ -532,11 +545,14 @@ export function createPendingDelivery({ options, clients, attachments, sight, se
         const processHeld = settled && held?.pid === pid && held.started !== null && held.started === processBirth ? held : null;
         const entry = after?.foreground_processes?.find((candidate) => candidate.pid === processPid);
         // Windows names only the pane's shell in front, whatever runs in it, and has no foreground process group
-        // (windows-processes.ts): which program takes the pane's input cannot be told there, so no agent is recognized
-        // and a message for an agent alone is refused (#511, a known limit)
+        // (windows-processes.ts): there the agent's own program running below the pane's shell, by this PC's process
+        // table, is the evidence. A console shell waits on the program it started, so that program takes the input
+        // (#511; without this every message for an agent alone was refused on Windows)
         // only positive evidence of the agent's own program counts: a session holder record outlives an exec at its PID,
         // so an argv-silent OmO known by that record alone is refused (fail closed)
-        const recognized = process.platform !== "win32" && entry !== undefined && runsAgentProgram(entry, base.agent);
+        const recognized = entry !== undefined && (process.platform === "win32"
+          ? await windowsAgentBelowShell(after?.shell_pid ?? entry.pid, base.agent)
+          : runsAgentProgram(entry, base.agent));
         return { pane, shellPid: after?.shell_pid ?? null, processes: after, held: processHeld, recognized, identity: {
           ...base, processPid, processBirth: settled ? processBirth : null,
           omoSession: omo.sessionOf(paneId)?.sessionId ?? null,
