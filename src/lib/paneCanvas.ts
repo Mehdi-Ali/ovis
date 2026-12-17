@@ -34,6 +34,28 @@ export function paneFieldTarget(target: EventTarget | null): boolean {
   return field !== null && !field.classList.contains("xterm-helper-textarea");
 }
 
+/** Asked of a terminal in a pane (on its `.xterm`, bubbling to the mount): it fills `detail.text` with its selection. */
+export const PANE_SELECTION_EVENT = "ovis:pane-selection";
+
+/**
+ * The text selected in a pane's read-only content, for the Copy that heads the pane's right-click
+ * menu: the page's own selection when it lies in the frame (the chat, a file), else the terminal's,
+ * which xterm draws itself and so answers PANE_SELECTION_EVENT with. Empty when nothing is selected.
+ */
+export function paneSelectionText(frame: HTMLElement): string {
+  const selection = typeof getSelection === "function" ? getSelection() : null;
+  if (selection && !selection.isCollapsed && selection.anchorNode && frame.contains(selection.anchorNode)) {
+    const text = selection.toString();
+    if (text.trim() !== "") return text;
+  }
+  for (const terminal of frame.querySelectorAll(".xterm")) {
+    const detail = { text: "" };
+    terminal.dispatchEvent(new CustomEvent(PANE_SELECTION_EVENT, { bubbles: true, detail }));
+    if (detail.text.trim() !== "") return detail.text;
+  }
+  return "";
+}
+
 /** herdr's stable split path, not its preorder number (which changes after another split). */
 export function splitPath(id: string): boolean[] | null {
   const match = /^split_\d+_(root|[01]+)$/.exec(id);

@@ -48,6 +48,7 @@ import { RESIZE_SETTLE_MS, RELEASE_AFTER_MS, IDLE_RELEASE_MS, RESUME_INPUT_WAIT_
 import { copyOnSelect, herdrUiKnown, loadHerdrUi } from "./herdrUi.ts";
 import { captureForGhostty } from "./ghostty/capture.ts";
 import { holdForPictures } from "./terminalImages.ts";
+import { PANE_SELECTION_EVENT } from "./paneCanvas.ts";
 
 /**
  * Build-time constant: on only in the browser lane's demo build (lib/crashProbe.ts). Read it through
@@ -564,6 +565,12 @@ export function useTerminalMount(deps: TerminalMountDeps): void {
         reserveAwaitedText();
       };
       host.addEventListener("copy", onCopy);
+      // the pane's right-click menu asks for the selection to head its menu with Copy (paneSelectionText)
+      const onSelectionAsk = (event: Event): void => {
+        const detail = (event as CustomEvent<{ text: string } | null>).detail;
+        if (detail && term.hasSelection()) detail.text = copiedText ?? visibleSelection();
+      };
+      host.addEventListener(PANE_SELECTION_EVENT, onSelectionAsk);
       const copySelection = (): void => {
         const text = copiedText ?? visibleSelection();
         if (!text) return;
@@ -2511,6 +2518,7 @@ export function useTerminalMount(deps: TerminalMountDeps): void {
         window.removeEventListener("blur", offLinkKey);
         window.removeEventListener("online", onOnline);
         host.removeEventListener("copy", onCopy);
+        host.removeEventListener(PANE_SELECTION_EVENT, onSelectionAsk);
         stopEdge();
         selectionChange.dispose();
         if (releaseTimer !== null) window.clearTimeout(releaseTimer);

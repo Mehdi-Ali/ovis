@@ -1,6 +1,6 @@
 import { tally, usageCounters } from "../lib/usageCounters.ts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type DragEvent, type MouseEvent, type MutableRefObject, type PointerEvent, type ReactNode } from "react";
-import { ArchiveRestore, Bot, Columns2, Ellipsis, Eraser, Folder, FolderInput, LockOpen, Maximize2, Minimize2, MoveHorizontal, Pencil, Plus, Rows2, ArrowLeftRight, Terminal, TextSearch, TextWrap, X } from "lucide-react";
+import { ArchiveRestore, Bot, Columns2, Copy, Ellipsis, Eraser, Folder, FolderInput, LockOpen, Maximize2, Minimize2, MoveHorizontal, Pencil, Plus, Rows2, ArrowLeftRight, Terminal, TextSearch, TextWrap, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import type { HerdrPane, HerdrTab, PaneLayoutSnapshot, SessionSnapshot } from "../../shared/protocol.ts";
 import { MAX_LABEL_CHARS } from "../../shared/labels.ts";
@@ -15,9 +15,10 @@ import { PaneCachedContext, PanePresentedContext, PaneShownContext, PaneSubmitCo
 import { cachedPaneCells, visitPaneTab } from "../lib/paneTabCache.ts";
 import { routeMissing } from "../lib/api.ts";
 import { layoutCells, zoomMode } from "../lib/layoutMap.ts";
-import { CRAMPED_QUERY, layoutTopology, paneContextPress, paneFieldTarget, SOLO_PANE_QUERY, soloPane, splitPath, splitRatioAt, tabRowHidden } from "../lib/paneCanvas.ts";
+import { CRAMPED_QUERY, layoutTopology, paneContextPress, paneFieldTarget, paneSelectionText, SOLO_PANE_QUERY, soloPane, splitPath, splitRatioAt, tabRowHidden } from "../lib/paneCanvas.ts";
 import { rosterPanes } from "../lib/dagPane.ts";
 import { useT } from "../lib/i18n.ts";
+import { copyText } from "../lib/clipboard.ts";
 import { useSettings } from "../lib/settings.ts";
 import { MIRROR_WRAP_QUERY, wideGridKey, wideGrids } from "../lib/terminalFold.ts";
 import { userErrorMessage, type UserError } from "../lib/userError.ts";
@@ -59,7 +60,8 @@ interface Props {
   watching?: boolean;
   solo?: boolean;
 }
-type Menu = { paneId: string; anchor: HTMLElement; point?: { x: number; y: number }; previousFocus: HTMLElement | null };
+// copy: the text selected when a right-click opened the menu (empty: none), which heads the menu with Copy
+type Menu = { paneId: string; anchor: HTMLElement; point?: { x: number; y: number }; previousFocus: HTMLElement | null; copy?: string };
 interface Drag {
   split: PaneLayoutSplit;
   layout: PaneLayoutSnapshot;
@@ -173,8 +175,8 @@ export function PaneCanvas({ snapshot, pane, selectedPaneId, onSelect, onChanged
       if (latest.current.tabId === tabId) fail(reason);
     });
   };
-  const showMenu = (target: HerdrPane, anchor: HTMLElement, point?: { x: number; y: number }): void => {
-    setMenu({ paneId: target.pane_id, anchor, point,
+  const showMenu = (target: HerdrPane, anchor: HTMLElement, point?: { x: number; y: number }, copy?: string): void => {
+    setMenu({ paneId: target.pane_id, anchor, point, copy,
       previousFocus: document.activeElement instanceof HTMLElement ? document.activeElement : null });
   };
   const touchPress = useRef(false);
@@ -187,7 +189,8 @@ export function PaneCanvas({ snapshot, pane, selectedPaneId, onSelect, onChanged
     event.preventDefault();
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
-    showMenu(target, event.currentTarget, { x: event.clientX || rect.left + 8, y: event.clientY || rect.top + 8 });
+    // read before the menu takes focus: a right-click on read-only content offers Copy first, as the browser would
+    showMenu(target, event.currentTarget, { x: event.clientX || rect.left + 8, y: event.clientY || rect.top + 8 }, paneSelectionText(event.currentTarget));
   };
   const split = async (target: HerdrPane, direction: "right" | "down"): Promise<void> => {
     const tabId = latest.current.tabId;
@@ -295,7 +298,11 @@ export function PaneCanvas({ snapshot, pane, selectedPaneId, onSelect, onChanged
         : [{ id: "close", label: t("Close pane"), icon: X, danger: true, run: () => { use("close_pane_by_menu"); requestClose(target); } }]),
     ];
   };
-  const items = target ? itemsFor(target) : [];
+  const copied = menu?.copy;
+  const items = !target ? [] : copied === undefined ? itemsFor(target) : [
+    { id: "copy", label: t("Copy"), icon: Copy, disabled: copied === "", run: () => { void copyText(copied); } },
+    ...itemsFor(target).map((item, index) => index === 0 ? { ...item, divider: true } : item),
+  ];
   const published = useRef<{ ref: MutableRefObject<((target: HerdrPane, options?: { counted?: boolean }) => RowMenuItem[]) | null>; items: typeof itemsFor } | null>(null);
   if (actionsRef) { actionsRef.current = itemsFor; published.current = { ref: actionsRef, items: itemsFor }; }
   useEffect(() => () => {
