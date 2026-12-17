@@ -170,6 +170,16 @@ export function submitNote(code: string, message: string, agent?: string | null)
   return t("Not sent: {message}", { message });
 }
 
+/** The files a paste carries: its file items, else its `files` (a file copied in Windows Explorer can come only there). */
+export function pastedFiles(data: DataTransfer | null): File[] {
+  if (data === null) return [];
+  const items = Array.from(data.items ?? [])
+    .filter((item) => item.kind === "file")
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => file !== null);
+  return items.length > 0 ? items : Array.from(data.files ?? []);
+}
+
 /**
  * How a stored image is referenced in the prompt: the agent TUI reads the file from
  * its path, so the mention is plain text the user can still edit before sending.

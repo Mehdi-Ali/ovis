@@ -47,6 +47,7 @@ import {
   insertLeadingMention,
   MAX_COMPOSER_CHARS,
   namesHiddenCommand,
+  pastedFiles,
   rankSlashCommands,
   sendsBarePick,
   slashCommandReplacement,
@@ -1034,10 +1035,7 @@ export function Composer({
         setNote(cut);
         setTimeout(() => { pasteCutNote.current = null; }, 0);
       }
-      const images = Array.from(event.clipboardData.items)
-        .filter((item) => item.kind === "file")
-        .map((item) => item.getAsFile())
-        .filter((file): file is File => file !== null);
+      const images = pastedFiles(event.clipboardData);
       if (images.length === 0) return;
       event.preventDefault();
       void uploadImages(images);
@@ -1350,6 +1348,7 @@ export function Composer({
               setNote((current) => typeof current === "object" && current !== null && "failure" in current ? current : pasteCutNote.current);
             }}
             onCaret={setCaret}
+            onFiles={(files) => { void uploadImages(files); }}
             onKey={(key: ComposerKey) => onKeyDown(key as unknown as KeyboardEvent<HTMLTextAreaElement>)}
             onLink={(href) => { if (/^(?:https?|mailto):/i.test(href)) window.open(href, "_blank", "noopener,noreferrer"); }} />
         </Suspense> : <textarea

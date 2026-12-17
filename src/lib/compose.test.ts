@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import { skillSyntax } from "../../shared/skill-syntax.ts";
 import { AGENT_INPUT_DRAFT_MESSAGE, CLAUDE_FOLDED_DRAFT_MESSAGE } from "../../shared/submit-outcome.ts";
 import { agentDisplayLabel, claudeMainAtRest, composerDelivery, composerMessage, composerSendShown, composerPayload, composerModelDraw, composerStatusCompact, composerStatusHint, composerStatusWord, COMPOSER_STATUS_COMPACT_BELOW, contextLeftPercent, contextTone, formatTokens, imageMention, insertLeadingMention, insertNote, MAX_COMPOSER_CHARS, QUEUE_READY_STATUS, rankSlashCommands, submitNote, submitNotTyped, submitRefusal, sameMessage, pendingActionUncertain, draftSendNote, endsWithTurn, stoppedTurn } from "./compose.ts";
-import { briefDescription, COMMAND_GROUPS, commandGroup, commandsForTrigger, namesHiddenCommand, sendsBarePick, slashCommandReplacement, terminalCommand, typedTerminalCommand } from "./compose.ts";
+import { briefDescription, COMMAND_GROUPS, commandGroup, commandsForTrigger, namesHiddenCommand, sendsBarePick, slashCommandReplacement, terminalCommand, typedTerminalCommand, pastedFiles } from "./compose.ts";
 import type { ConversationTurn, SlashCommand } from "../../shared/protocol.ts";
 import { activeTrigger, applyCompletion, type ActiveTrigger } from "./mentions.ts";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -691,5 +691,23 @@ describe("contextTone", () => {
     expect([26, 45].map(contextTone)).toEqual(["yellow", "yellow"]);
     expect([46, 60].map(contextTone)).toEqual(["orange", "orange"]);
     expect([61, 100].map(contextTone)).toEqual(["red", "red"]);
+  });
+});
+
+describe("pastedFiles", () => {
+  const file = (name: string) => new File(["x"], name, { type: "image/png" });
+  const data = (items: { kind: string; file: File | null }[], files: File[]) =>
+    ({ items: items.map((item) => ({ kind: item.kind, getAsFile: () => item.file })), files }) as unknown as DataTransfer;
+  it("takes a pasted image's file items", () => {
+    const shot = file("shot.png");
+    expect(pastedFiles(data([{ kind: "string", file: null }, { kind: "file", file: shot }], []))).toEqual([shot]);
+  });
+  it("falls back to files when the items carry none, as a file copied in Explorer can", () => {
+    const copied = file("copied.png");
+    expect(pastedFiles(data([{ kind: "string", file: null }], [copied]))).toEqual([copied]);
+  });
+  it("finds nothing in a text paste or no clipboard", () => {
+    expect(pastedFiles(data([{ kind: "string", file: null }], []))).toEqual([]);
+    expect(pastedFiles(null)).toEqual([]);
   });
 });

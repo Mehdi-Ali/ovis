@@ -7,6 +7,7 @@ import { EditorView, keymap, placeholder as placeholderText } from "@codemirror/
 import { useEffect, useRef } from "react";
 
 import { liveMarkdownExtensions } from "./MarkdownLiveEditor.tsx";
+import { pastedFiles } from "../lib/compose.ts";
 
 /** The parts of a key press the composer's own key handling reads (Composer.tsx onKeyDown). */
 export interface ComposerKey {
@@ -33,6 +34,8 @@ export interface ComposerLiveEditorProps {
   /** every key press, before the editor's own keys: the composer sends, picks from its menu, stops */
   onKey: (key: ComposerKey) => void;
   onLink: (href: string) => void;
+  /** files pasted into the box (a copied image, a file copied in the file manager): the composer attaches them */
+  onFiles?: (files: File[]) => void;
 }
 
 /**
@@ -40,13 +43,13 @@ export interface ComposerLiveEditorProps {
  * message box): the same CodeMirror composition as the file viewer's Live edit, sized like the
  * plain box. The text is the draft as typed; nothing the preview draws is sent.
  */
-export default function ComposerLiveEditor({ text, caret, placeholder, label, autoFocus, onText, onCaret, onKey, onLink }: ComposerLiveEditorProps) {
+export default function ComposerLiveEditor({ text, caret, placeholder, label, autoFocus, onText, onCaret, onKey, onLink, onFiles }: ComposerLiveEditorProps) {
   const root = useRef<HTMLDivElement | null>(null);
   const view = useRef<EditorView | null>(null);
   // the placeholder changes with suggestions and hints: swapped in place, never a new editor
   const placeholderPart = useRef(new Compartment());
-  const latest = useRef({ onText, onCaret, onKey, onLink, caret });
-  latest.current = { onText, onCaret, onKey, onLink, caret };
+  const latest = useRef({ onText, onCaret, onKey, onLink, onFiles, caret });
+  latest.current = { onText, onCaret, onKey, onLink, onFiles, caret };
 
   useEffect(() => {
     if (root.current === null) return;
@@ -64,6 +67,14 @@ export default function ComposerLiveEditor({ text, caret, placeholder, label, au
                 repeat: event.repeat, nativeEvent: event, preventDefault: () => event.preventDefault(),
               });
               return event.defaultPrevented;
+            },
+            // a pasted image or file is attached as in the plain box, never pasted as text (Composer.tsx onPaste)
+            paste(event) {
+              const files = pastedFiles(event.clipboardData);
+              if (files.length === 0 || latest.current.onFiles === undefined) return false;
+              event.preventDefault();
+              latest.current.onFiles(files);
+              return true;
             },
           })),
           // a line break that the composer left alone keeps a list going, as Enter does in the file's Live edit
