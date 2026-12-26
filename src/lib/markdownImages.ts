@@ -8,11 +8,15 @@ export const MAX_INLINE_IMAGE_BYTES = 20 * 1024 * 1024;
 export type MarkdownImagePreview = { kind: "inline"; url: string; name: string }
   | { kind: "too-large"; size: number; downloadUrl: string } | { kind: "unavailable" };
 
-function localImageTarget(src: string): string | null {
+/** `D:/a.png` or `D:\a.png`, never `D:a.png`, which is relative to a folder nobody named. */
+const DRIVE_PATH = /^[A-Za-z]:[\\/]/;
+
+/** `drives`: whether a Windows drive path is one, for the chat, whose PC resolves the path itself. */
+function localImageTarget(src: string, drives = false): string | null {
   const target = src.trim().replace(/[?#].*$/s, "");
   if (target === "" || target.startsWith("//")) return null;
   let path: string;
-  if (/^[a-z][a-z\d+.-]*:/i.test(target)) {
+  if (/^[a-z][a-z\d+.-]*:/i.test(target) && !(drives && DRIVE_PATH.test(target))) {
     const local = fileUriPath(target);
     if (local === null) return null;
     path = local;
@@ -20,6 +24,7 @@ function localImageTarget(src: string): string | null {
     // The destination is URL-encoded, including literal # and ? in a filename. Decode once.
     try { path = decodeURIComponent(target); } catch { return null; }
   }
+  if (drives && DRIVE_PATH.test(path)) return /[\u0000-\u001f\u007f]/.test(path) ? null : path;
   if (path.startsWith("//") || /^~|^[A-Za-z]:|\\|[\u0000-\u001f\u007f]/.test(path)) return null;
   return path;
 }
@@ -47,7 +52,7 @@ export async function markdownImagePreview(
   fetchInfo: (path: string) => Promise<FileInfo | { candidates: string[] }>,
   fileUrl: (path: string, download: boolean) => string,
 ): Promise<MarkdownImagePreview | null> {
-  const path = markdownPath === null ? localImageTarget(src) : markdownImagePath(src, markdownPath);
+  const path = markdownPath === null ? localImageTarget(src, true) : markdownImagePath(src, markdownPath);
   if (path === null) return null;
   try {
     const info = await fetchInfo(path);
