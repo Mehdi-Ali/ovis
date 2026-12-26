@@ -19,7 +19,16 @@ const WRAPPED_LINES = 4;
 /** the most words of a description tried as the end of a label the terminal wrapped */
 const WRAPPED_WORDS = 8;
 
-const plain = (text: string): string => text.replace(/\(recommended\)/gi, " ").replace(/[*_`]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+/** a script that wraps anywhere, where a line break stands for no space */
+const UNSPACED = "[\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}]";
+const UNSPACED_GAP_RE = new RegExp(`(?<=${UNSPACED}) | (?=${UNSPACED})`, "gu");
+/** what may stand between an image and the name of the next one on its line */
+const BETWEEN_RE = /^[\s,;|·、，]+/;
+const LEAD_IN_RE = /:\s+|：\s*/g;
+/** what ends the words before a name that starts on its own line: anything else may be the name's own start, wrapped */
+const ENDED_RE = /(?:^|\n[ \t]*\n|[):.!?;,…。！？：；，、])\s*$/;
+
+const plain = (text: string): string => text.replace(/\(recommended\)/gi, " ").replace(/[*_`]/g, "").replace(/\s+/g, " ").replace(UNSPACED_GAP_RE, "").trim().toLowerCase();
 
 /**
  * What an option's picture may be called: its label, and its label with the first words of its
@@ -33,34 +42,52 @@ function namesOf(option: InteractivePrompt["options"][number]): string[] {
 }
 
 /** the option a picture's name is for: the exact label first, then a wrapped one */
-function optionNamed(names: readonly string[][], matches: (name: string) => boolean): number {
-  let found = -1;
-  let length = 0;
-  for (const pick of [(all: string[]) => all.slice(0, 1), (all: string[]) => all.slice(1)]) {
-    names.forEach((all, index) => {
-      for (const name of pick(all)) if (name.length > length && matches(name)) { found = index; length = name.length; }
-    });
-    if (found >= 0) return found;
+function optionNamed(names: readonly string[][], name: string): number {
+  if (name === "") return -1;
+  const exact = names.findIndex((all) => all[0] === name);
+  return exact >= 0 ? exact : names.findIndex((all) => all.includes(name));
+}
+
+/**
+ * The option an image drawn at `end` is for, and where its name starts, looking back no further than
+ * `from`. The name is all that stands on the image's own line, after a list mark or a lead-in with a
+ * colon, or on the lines a narrow pane wrapped it over: words that only end in a label, `Red vs blue
+ * (all.png)`, name no option. The longest name wins, since the last line of a wrapped one can be
+ * another option's label. `sure` is false when the line before may be a part of the name.
+ */
+function drawnName(names: readonly string[][], words: string, from: number, end: number): { index: number; start: number; sure: boolean } | null {
+  let found: { index: number; start: number; sure: boolean } | null = null;
+  let longest = 0;
+  let stop = end;
+  for (let lines = 0; lines <= WRAPPED_LINES; lines += 1) {
+    const line = Math.max(from, stop === 0 ? 0 : words.lastIndexOf("\n", stop - 1) + 1);
+    const drawn = words.slice(line, stop);
+    if (lines > 0 && drawn.trim() === "") break;
+    const skipped = [0, MARKER_RE.exec(drawn)?.[0].length ?? 0];
+    if (line === from) skipped.push(BETWEEN_RE.exec(drawn)?.[0].length ?? 0);
+    const leads = [...drawn.matchAll(LEAD_IN_RE)].map((match) => match.index + match[0].length);
+    for (const at of [...skipped, ...leads]) {
+      const name = plain(words.slice(line + at, end));
+      const index = optionNamed(names, name);
+      if (index < 0 || name.length <= longest) continue;
+      // `1. Red: Red (r.png)`: a lead-in that is the label again goes with the name
+      const lead = leads.includes(at) ? plain(drawn.slice(0, at).replace(MARKER_RE, "").replace(/[:：]\s*$/, "")) : "";
+      const start = leads.includes(at) && optionNamed(names, lead) !== index ? line + at : line;
+      found = { index, start, sure: start === from || ENDED_RE.test(words.slice(from, start)) };
+      longest = name.length;
+    }
+    if (line === from) break;
+    stop = line - 1;
   }
   return found;
 }
 
-/**
- * The option an image drawn right after `before` is for, and where its name starts there. The name
- * is all that stands on the image's own line, or on the lines a narrow pane wrapped it over: words
- * that only end in a label, `Red vs blue (all.png)`, name no option.
- */
-function drawnName(names: readonly string[][], before: string): { index: number; start: number } | null {
-  let start = before.length;
-  for (let lines = 0; lines <= WRAPPED_LINES && start > 0; lines += 1) {
-    start = before.lastIndexOf("\n", start - 1) + 1;
-    const name = plain(before.slice(start).replace(MARKER_RE, ""));
-    const index = name === "" ? -1 : optionNamed(names, (candidate) => candidate === name);
-    if (index >= 0) return { index, start };
-    // the search goes on over the line break before this line
-    start = Math.max(0, start - 1);
-  }
-  return null;
+/** A drawn image's address, its wrapped lines joined; null for a remark that only names a file. */
+function drawnPath(drawn: string): string | null {
+  const path = drawn.replace(/\s*\n\s*/g, "");
+  if (PLACED_RE.test(path)) return path;
+  // only a path longer than the pane is cut inside a word, and such a one has a folder on its first line
+  return /\s/.test(path) || (drawn.includes("\n") && !/[\\/]/.test(drawn.slice(0, drawn.indexOf("\n")))) ? null : path;
 }
 
 /** The agent's words since the user last spoke or answered a question, oldest first. */
@@ -96,24 +123,30 @@ export function optionPictures(prompt: InteractivePrompt, turns: readonly Conver
   for (const text of wordsBefore(turns)) {
     for (const [, alt, bracketed, bare] of text.replace(CODE_RE, " ").matchAll(IMAGE_RE)) {
       const name = plain(alt!);
-      const index = optionNamed(names, (candidate) => candidate === name);
+      const index = optionNamed(names, name);
       if (index >= 0) sources[index] = (bracketed ?? bare)!;
     }
   }
   // the reply that asks is not in Claude's session file until the answer: its pictures are on the screen only
   let words = prompt.screen_words ?? null;
   if (words !== null) {
+    const drawn: { index: number; start: number; end: number; path: string; sure: boolean }[] = [];
+    let from = 0;
+    for (const match of words.matchAll(DRAWN_RE)) {
+      const path = drawnPath(match[1]!);
+      const named = path === null ? null : drawnName(names, words, from, match.index);
+      from = match.index + match[0].length;
+      if (path !== null && named !== null) drawn.push({ ...named, end: from, path });
+    }
+    const inChat = sources.map((source) => source !== null);
     let kept = "";
     let offset = 0;
-    for (const match of words.matchAll(DRAWN_RE)) {
-      // the terminal cuts a long path at the pane's edge
-      const path = match[1]!.replace(/\s*\n\s*/g, "");
-      const before = words.slice(offset, match.index);
-      const named = /\s/.test(path) && !PLACED_RE.test(path) ? null : drawnName(names, before);
-      if (named === null) continue;
-      sources[named.index] = path;
-      kept += before.slice(0, named.start);
-      offset = match.index + match[0].length;
+    for (const image of drawn) {
+      // a name that may be the end of longer words counts only for an option nothing else shows
+      if (!image.sure && (inChat[image.index] || drawn.some((other) => other.sure && other.index === image.index))) continue;
+      sources[image.index] = image.path;
+      kept += words.slice(offset, image.start);
+      offset = image.end;
     }
     kept += words.slice(offset);
     words = kept.replace(/\n{3,}/g, "\n\n").trim() || null;

@@ -186,6 +186,21 @@ try {
       await counted(page, 2);
       await still(page);
       assert.equal((await look(page)).answers.length, 0, "a double click on the option beside it only brings it in");
+      await page.waitForTimeout(600);
+      const wide = (await page.locator(".option-swipe-track").boundingBox())!;
+      await page.mouse.move(wide.x + wide.width * 0.9, next.y + 10);
+      await page.mouse.down();
+      await page.mouse.up();
+      await page.waitForFunction((x) => document.elementFromPoint(x[0]!, x[1]!)?.closest(".option-slide")?.getAttribute("aria-label") === "Option 4 of 4", [wide.x + wide.width * 0.9, next.y + 10]);
+      await page.evaluate(() => document.addEventListener("click", (event) => { Reflect.set(window, "secondDetail", event.detail); }, { capture: true, once: true }));
+      await page.mouse.down({ clickCount: 2 });
+      await page.mouse.up({ clickCount: 2 });
+      assert.equal(await page.evaluate(() => Reflect.get(window, "secondDetail")), 2);
+      await still(page);
+      await counted(page, 3);
+      assert.equal((await look(page)).answers.length, 0, "a slow double click brings in one option, not the one after it too");
+      await page.getByRole("button", { name: "Previous option" }).click();
+      await counted(page, 2);
       await still(page);
       await page.locator(ROW).focus();
       await page.keyboard.press("ArrowRight");
@@ -261,6 +276,25 @@ try {
       await still(page);
       assert.equal((await look(page)).focus, "3.", "pictures that come later leave the focus on its option");
       await done("desktop: pictures that come after the card");
+    }
+    for (const away of [true, false]) {
+      const { page, done } = await open(question(`late-${away}`, { screen_words: null }), false);
+      await page.locator(".prompt-card-option").nth(2).focus();
+      if (away) await page.evaluate(() => {
+        // another window comes to the front: the row's blur, while it stays the active element
+        document.hasFocus = () => false;
+        document.activeElement!.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      else await page.locator(".composer-text").click();
+      await page.evaluate((words) => {
+        const at = window as unknown as { formPrompt: Record<string, unknown> };
+        at.formPrompt = { ...at.formPrompt, screen_words: words };
+      }, drawn);
+      await counted(page, away ? 3 : 1);
+      await still(page);
+      if (away) assert.equal((await look(page)).focus, "3.", "a window in the background keeps the focus on its option");
+      else assert.ok(await page.evaluate(() => document.activeElement?.closest(".composer-text") !== null), "the message box keeps the focus");
+      await done(away ? "desktop: pictures that come while the window is in the background" : "desktop: pictures that come while the user types elsewhere");
     }
     {
       const { page, shot, done } = await open(question("plain", { screen_words: null }), true);

@@ -109,7 +109,8 @@ export function OptionSwipe({ slides, first, focused, className, role, label, bu
 
   useLayoutEffect(() => {
     if (now.current > 0) place(now.current, false);
-    if (focused !== null) track.current?.children[now.current]?.querySelector<HTMLElement>(ANSWER)?.focus({ preventScroll: true });
+    // the plain row left the page with the focus: anywhere else it is now, the user put it there
+    if (focused !== null && (document.activeElement === null || document.activeElement === document.body)) track.current?.children[now.current]?.querySelector<HTMLElement>(ANSWER)?.focus({ preventScroll: true });
   }, []);
   // a turned phone, or the card unfolded again: the same option stays in view
   useEffect(() => {
@@ -142,11 +143,13 @@ export function OptionSwipe({ slides, first, focused, className, role, label, bu
           <div key={slide.index} className={`option-slide${at === current ? " is-current" : ""}`} role="group" aria-label={t("Option {n} of {count}", { n: at + 1, count: slides.length })}
             onClickCapture={(event) => {
               const inView = at === now.current;
+              const soon = performance.now() - broughtIn.current <= DOUBLE_MS;
               // a key's click has no detail: it is never the second half of a double click
-              if (inView && (event.detail === 0 || performance.now() - broughtIn.current > DOUBLE_MS)) return;
+              if (inView && (event.detail === 0 || !soon)) return;
               event.preventDefault();
               event.stopPropagation();
-              if (inView) return;
+              // the track may have moved the option after it under the pointer by the second half
+              if (inView || (soon && event.detail > 1)) return;
               broughtIn.current = performance.now();
               go(at);
             }}>

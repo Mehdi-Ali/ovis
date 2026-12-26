@@ -4218,7 +4218,7 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   coarse pointer a row is `--touch-target` tall.
 - A question whose options have pictures shows one option at a time (`.option-swipe`,
   `OptionSwipe.tsx`). The question tools carry no picture, so the agent writes markdown images in
-  its words before the question, each with the option's label as its alt text
+  its words before the question, each with the option's label as its alt text and no space in the path
   (`lib/optionPictures.ts` reads them from the chat, or from the terminal's `screen_words` while
   the reply is not saved yet). Each option is a slide: a `--border-strong` outline at `--radius-lg`
   on `--bg-panel`, the picture (at most 40% of the app tall, whole, never cropped) over the

@@ -202,7 +202,8 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
         {shown.hidden_lines !== undefined && <p className="prompt-card-hint">{t("{n} more lines Claude left out", { n: shown.hidden_lines })}</p>}
       </div>
     );
-    const focus = { onFocus: () => { focusedRow.current = index; }, onBlur: () => { focusedRow.current = null; } };
+    // the window losing the focus is no move away: its blur leaves the row the active element
+    const focus = { onFocus: () => { focusedRow.current = index; }, onBlur: () => { if (document.hasFocus()) focusedRow.current = null; } };
     if (prompt.multi_select) {
       const checked = selected.has(index);
       return (

@@ -56,11 +56,26 @@ describe("pictures from the screen", () => {
     expect(optionPictures(prompt(["Red", "Blue"], { screen_words }), [])).toEqual({ sources: ["r.png", "b.png"], words: "Red vs blue (cmp.png)\nCurrent red (old.png)" });
   });
   it("takes no remark in brackets for an image", () => {
-    for (const screen_words of ["I like Red (it matches the old\nicon, see icon.png).", "Red (see icon.png)"]) expect(optionPictures(prompt(["Red"], { screen_words }), [])).toBeNull();
+    for (const screen_words of ["I like Red (it matches the old\nicon, see icon.png).", "Red (see icon.png)", "Red (see\nicon.png)"]) expect(optionPictures(prompt(["Red"], { screen_words }), [])).toBeNull();
   });
   it("takes a name the terminal wrapped, or listed, out of the words whole", () => {
     expect(optionPictures(prompt(["Ring on the ground far away", "Bar"], { screen_words: "Look:\nRing on the ground\nfar away (a.png)\n- Bar\n(D:/my pics/b.png)" }), []))
       .toEqual({ sources: ["a.png", "D:/my pics/b.png"], words: "Look:" });
+  });
+  it("gives a wrapped name to its own option when its last line is another one's label", () => {
+    expect(optionPictures(prompt(["Ground", "Ring on the ground"], { screen_words: "Ground (g.png)\nRing on the\nground (r.png)" }), [])).toEqual({ sources: ["g.png", "r.png"], words: null });
+    expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Red (r.png)\nThis is not the current\nred (old.png)" }), []))
+      .toEqual({ sources: ["r.png", null], words: "This is not the current\nred (old.png)" });
+  });
+  it("finds a name after a lead-in or a comma, and one that starts with a number", () => {
+    const read = (screen_words: string, labels = ["Red", "Blue"]) => optionPictures(prompt(labels, { screen_words }), []);
+    expect(read("1. Red: Red (r.png)\n2. Blue: Blue (b.png)")).toEqual({ sources: ["r.png", "b.png"], words: null });
+    expect(read("Here are the two: Red (r.png) Blue (b.png)")).toEqual({ sources: ["r.png", "b.png"], words: "Here are the two:" });
+    expect(read("Red (r.png), Blue (b.png)")).toEqual({ sources: ["r.png", "b.png"], words: null });
+    expect(read("1. Red (a.png)\n2. Blue (b.png)", ["1. Red", "2. Blue"])).toEqual({ sources: ["a.png", "b.png"], words: null });
+  });
+  it("finds a name wrapped inside a word in a script without spaces", () => {
+    expect(optionPictures(prompt(["地面上的圆环"], { screen_words: "地面上\n的圆环 (a.png)" }), [])).toEqual({ sources: ["a.png"], words: null });
   });
   it("has no words left when the reply was pictures only", () => {
     expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Red (r.png) Blue (b.png)" }), [])).toEqual({ sources: ["r.png", "b.png"], words: null });
