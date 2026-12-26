@@ -24,7 +24,7 @@ const WRAPPED_WORDS = 8;
 
 /** a script that wraps anywhere, where a line break stands for no space */
 const UNSPACED = "[\\p{scx=Han}\\p{scx=Hiragana}\\p{scx=Katakana}]";
-const UNSPACED_GAP_RE = new RegExp(`(?<=${UNSPACED}) | (?=${UNSPACED})`, "gu");
+const UNSPACED_GAP_RE = new RegExp(`(${UNSPACED}) | (?=${UNSPACED})`, "gu");
 /** what may stand between an image and the name of the next one on its line */
 const BETWEEN_RE = /^[\s,;|·、，]+/;
 const LEAD_IN_RE = /:\s+|：\s*/g;
@@ -34,7 +34,7 @@ const ENDED_RE = /(?:^|\n[ \t]*\n|[):.!?;,…。！？：；，、])\s*$/;
 /** a remark's first word, ahead of the file it names */
 const REMARK_RE = /^\s*[a-z.:]{1,8}\s*\n[^\\/]*$/i;
 
-const plain = (text: string): string => text.replace(/\(recommended\)/gi, " ").replace(/[*_`]/g, "").replace(/\s+/g, " ").replace(UNSPACED_GAP_RE, "").trim().toLowerCase();
+const plain = (text: string): string => text.replace(/\(recommended\)/gi, " ").replace(/[*_`]/g, "").replace(/\s+/g, " ").replace(UNSPACED_GAP_RE, "$1").trim().toLowerCase();
 
 /**
  * What an option's picture may be called: its label, and its label with the first words of its

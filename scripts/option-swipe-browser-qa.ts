@@ -186,7 +186,6 @@ try {
       await counted(page, 2);
       await still(page);
       assert.equal((await look(page)).answers.length, 0, "a double click on the option beside it only brings it in");
-      await page.waitForTimeout(600);
       const wide = (await page.locator(".option-swipe-track").boundingBox())!;
       await page.mouse.move(wide.x + wide.width * 0.9, next.y + 10);
       await page.mouse.down();
