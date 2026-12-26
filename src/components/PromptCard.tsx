@@ -81,6 +81,8 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
   const folded = foldedByUser && typedAnswer?.option_index === undefined;
   const cardRef = useRef<HTMLElement | null>(null);
   const swipe = useRef<OptionSwipeHandle | null>(null);
+  // the option row with the focus: pictures that come later draw the rows anew
+  const focusedRow = useRef<number | null>(null);
   const confirmRef = useRef<HTMLDivElement | null>(null);
   // the control Enter or Space last went down on: the click that follows on it is that key's
   const keyed = useRef<EventTarget | null>(null);
@@ -200,12 +202,13 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
         {shown.hidden_lines !== undefined && <p className="prompt-card-hint">{t("{n} more lines Claude left out", { n: shown.hidden_lines })}</p>}
       </div>
     );
+    const focus = { onFocus: () => { focusedRow.current = index; }, onBlur: () => { focusedRow.current = null; } };
     if (prompt.multi_select) {
       const checked = selected.has(index);
       return (
         <Fragment key={index}>
           <label className={`prompt-card-option${described}${checked ? " is-checked" : ""}`} title={watchReason}>
-            <input type="checkbox" checked={checked} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} onChange={() => toggle(index)} />
+            <input type="checkbox" checked={checked} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} onChange={() => toggle(index)} {...focus} />
             {number} {content}
           </label>
           {scopeText}
@@ -216,7 +219,7 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
     const isSelected = prompt.default_option_index === index;
     return (
       <Fragment key={index}>
-        <button type="button" className={`prompt-card-option${described}${typedAnswer?.option_index === index ? " is-typed" : ""}${isSelected ? " is-selected" : ""}`} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} title={watchReason} onClick={(event) => void answer({ option_index: index }, event)}>
+        <button type="button" className={`prompt-card-option${described}${typedAnswer?.option_index === index ? " is-typed" : ""}${isSelected ? " is-selected" : ""}`} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} title={watchReason} onClick={(event) => void answer({ option_index: index }, event)} {...focus}>
           {number} {content}
         </button>
         {scopeText}
@@ -359,7 +362,7 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
            read (Chromium), and the status line below has to be */
         pictures === null
           ? <div className={optionsClass} role={optionsRole} aria-label={optionsLabel} aria-busy={pending}>{optionRows}</div>
-          : <OptionSwipe ref={swipe} className={optionsClass} role={optionsRole} label={optionsLabel} busy={pending} slides={slides} first={prompt.default_option_index ?? null} />
+          : <OptionSwipe ref={swipe} className={optionsClass} role={optionsRole} label={optionsLabel} busy={pending} slides={slides} first={prompt.default_option_index ?? null} focused={focusedRow.current} />
       )}
       {prompt.accepts_notes === true && (
         <div className="prompt-card-custom">

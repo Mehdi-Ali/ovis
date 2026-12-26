@@ -11,6 +11,11 @@ const IMAGE_RE = /!\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"\n]*")?
 const CODE_RE = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[^\n]*$|$(?![\s\S]))|`[^`\n]*`/gm;
 /** how Claude Code's terminal draws a markdown image: `Ring on the ground (pictures/ring.png)` */
 const DRAWN_RE = /\(([^()]+?\.(?:png|jpe?g|gif|webp|svg|avif|bmp))\)/gi;
+/** a path that says where it starts: only such a one may hold a space, a remark in brackets holds them too */
+const PLACED_RE = /^(?:[A-Za-z]:[\\/]|file:|[/~\\]|\.{1,2}[\\/])/;
+const MARKER_RE = /^\s*(?:[-*•]|\d+[.)])\s+/;
+/** the most line breaks looked for inside an image's name */
+const WRAPPED_LINES = 4;
 /** the most words of a description tried as the end of a label the terminal wrapped */
 const WRAPPED_WORDS = 8;
 
@@ -38,6 +43,24 @@ function optionNamed(names: readonly string[][], matches: (name: string) => bool
     if (found >= 0) return found;
   }
   return found;
+}
+
+/**
+ * The option an image drawn right after `before` is for, and where its name starts there. The name
+ * is all that stands on the image's own line, or on the lines a narrow pane wrapped it over: words
+ * that only end in a label, `Red vs blue (all.png)`, name no option.
+ */
+function drawnName(names: readonly string[][], before: string): { index: number; start: number } | null {
+  let start = before.length;
+  for (let lines = 0; lines <= WRAPPED_LINES && start > 0; lines += 1) {
+    start = before.lastIndexOf("\n", start - 1) + 1;
+    const name = plain(before.slice(start).replace(MARKER_RE, ""));
+    const index = name === "" ? -1 : optionNamed(names, (candidate) => candidate === name);
+    if (index >= 0) return { index, start };
+    // the search goes on over the line break before this line
+    start = Math.max(0, start - 1);
+  }
+  return null;
 }
 
 /** The agent's words since the user last spoke or answered a question, oldest first. */
@@ -83,15 +106,13 @@ export function optionPictures(prompt: InteractivePrompt, turns: readonly Conver
     let kept = "";
     let offset = 0;
     for (const match of words.matchAll(DRAWN_RE)) {
-      const before = words.slice(offset, match.index);
-      const called = plain(before);
-      const index = optionNamed(names, (candidate) => called === candidate || called.endsWith(` ${candidate}`));
-      if (index < 0) continue;
       // the terminal cuts a long path at the pane's edge
-      sources[index] = match[1]!.replace(/\s*\n\s*/g, "");
-      const line = before.lastIndexOf("\n", before.trimEnd().length - 1);
-      const name = plain(before.slice(line + 1));
-      kept += name !== "" && names[index]!.includes(name) ? before.slice(0, line + 1) : before;
+      const path = match[1]!.replace(/\s*\n\s*/g, "");
+      const before = words.slice(offset, match.index);
+      const named = /\s/.test(path) && !PLACED_RE.test(path) ? null : drawnName(names, before);
+      if (named === null) continue;
+      sources[named.index] = path;
+      kept += before.slice(0, named.start);
       offset = match.index + match[0].length;
     }
     kept += words.slice(offset);

@@ -42,7 +42,7 @@ const look = (page: Page): Promise<Look> => page.evaluate(() => {
     focus: document.activeElement?.closest(".option-slide")?.querySelector(".prompt-card-number > .visually-hidden")?.textContent ?? null,
   };
 });
-const counted = (page: Page, at: number): Promise<unknown> => page.locator(".option-swipe-count", { hasText: new RegExp(`^${at} of 4$`) }).waitFor();
+const counted = (page: Page, at: number): Promise<unknown> => page.locator(".option-swipe-count", { hasText: new RegExp(`^Option ${at} of 4$`) }).waitFor();
 /** The track rests: two frames in a row at one place. */
 const still = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((resolve) => {
   const track = document.querySelector(".option-swipe-track")!, card = document.querySelector(".prompt-card")!;
@@ -145,7 +145,7 @@ try {
       await page.locator(".image-lightbox").waitFor({ state: "detached" });
       await still(page);
       now = await look(page);
-      assert.deepEqual([now.count, now.answers.length], ["3 of 4", 0], "the viewer closes on the same option, unanswered");
+      assert.deepEqual([now.count, now.answers.length], ["Option 3 of 4", 0], "the viewer closes on the same option, unanswered");
       const track = (await page.locator(".option-swipe-track").boundingBox())!;
       await swipe(page, cdp, { x: track.x + 4, y: picture.y }, 220, 0);
       await counted(page, 2);
@@ -169,7 +169,7 @@ try {
       await swipe(page, cdp, from, 0, -220);
       const now = await look(page);
       assert.ok(now.scrolls && now.scrollTop > 100, `a finger on the picture scrolls the card (${now.scrollTop})`);
-      assert.deepEqual([now.count, now.answers.length, now.viewer], ["1 of 4", 0, false]);
+      assert.deepEqual([now.count, now.answers.length, now.viewer], ["Option 1 of 4", 0, false]);
       assert.ok(Math.abs(now.header) <= 2, `the header stays (${now.header})`);
       await shot("phone-long-scrolled");
       for (let turn = 0; turn < 6; turn += 1) await swipe(page, cdp, { x: 195, y: 560 }, 0, -300);
@@ -181,8 +181,11 @@ try {
       const { page, shot, done } = await open(question("desk"), false);
       await loaded(page);
       await shot("desktop-four");
-      await page.getByRole("button", { name: "Next option" }).click();
+      const next = (await page.locator(".option-slide").nth(1).locator(".prompt-card-option").boundingBox())!;
+      await page.mouse.dblclick(next.x + 120, next.y + 10);
       await counted(page, 2);
+      await still(page);
+      assert.equal((await look(page)).answers.length, 0, "a double click on the option beside it only brings it in");
       await still(page);
       await page.locator(ROW).focus();
       await page.keyboard.press("ArrowRight");
@@ -190,6 +193,12 @@ try {
       await counted(page, 4);
       await still(page);
       assert.equal((await look(page)).focus, "4.", "the focus goes along with the arrows");
+      await page.getByRole("button", { name: "Previous option" }).click();
+      await counted(page, 3);
+      await page.getByRole("button", { name: "Next option" }).click();
+      await counted(page, 4);
+      await still(page);
+      await page.locator(ROW).focus();
       await page.keyboard.press("ArrowLeft");
       await counted(page, 3);
       await still(page);
@@ -197,7 +206,7 @@ try {
       await field.fill("my own");
       await field.press("ArrowLeft");
       await still(page);
-      assert.equal((await look(page)).count, "3 of 4", "Left in the text field moves the caret only");
+      assert.equal((await look(page)).count, "Option 3 of 4", "Left in the text field moves the caret only");
       const over = await middle(page, PICTURE);
       await page.mouse.move(over.x, over.y);
       await page.mouse.wheel(-400, 0);
@@ -208,7 +217,7 @@ try {
       await page.keyboard.press("Escape");
       await page.locator(".image-lightbox").waitFor({ state: "detached" });
       await still(page);
-      assert.equal((await look(page)).count, "2 of 4");
+      assert.equal((await look(page)).count, "Option 2 of 4");
       await page.locator(".composer-text").fill("4");
       await page.locator(".composer-text").press("Enter");
       await page.waitForFunction(() => (window as unknown as { formAnswers: unknown[] }).formAnswers.length === 1);
@@ -224,7 +233,7 @@ try {
       await still(page);
       const now = await look(page);
       assert.ok(now.scrollTop > 50, "the wheel over a picture scrolls the card");
-      assert.equal(now.count, "1 of 4");
+      assert.equal(now.count, "Option 1 of 4");
       await done("desktop: the wheel scrolls long text");
     }
     {
@@ -240,6 +249,18 @@ try {
       await page.waitForFunction(() => (window as unknown as { formAnswers: unknown[] }).formAnswers.length === 1);
       assert.deepEqual(await page.evaluate(() => (window as unknown as { formAnswers: { option_indices: number[] }[] }).formAnswers[0]!.option_indices), [0, 1]);
       await done("phone: several picks, and a picture that is gone");
+    }
+    {
+      const { page, done } = await open(question("late", { screen_words: null }), false);
+      await page.locator(".prompt-card-option").nth(2).focus();
+      await page.evaluate((words) => {
+        const at = window as unknown as { formPrompt: Record<string, unknown> };
+        at.formPrompt = { ...at.formPrompt, screen_words: words };
+      }, drawn);
+      await counted(page, 3);
+      await still(page);
+      assert.equal((await look(page)).focus, "3.", "pictures that come later leave the focus on its option");
+      await done("desktop: pictures that come after the card");
     }
     {
       const { page, shot, done } = await open(question("plain", { screen_words: null }), true);

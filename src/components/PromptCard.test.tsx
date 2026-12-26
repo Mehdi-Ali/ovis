@@ -325,7 +325,7 @@ describe("a question whose options have pictures", () => {
     expect(html.match(/class="option-slide(?: is-current)?"/g)).toHaveLength(2);
     expect(html.match(/class="option-slide-picture"/g)).toHaveLength(1);
     expect(html.indexOf("option-slide-picture")).toBeLessThan(html.indexOf("<button type=\"button\" class=\"prompt-card-option"));
-    expect(html).toContain("1 of 2");
+    expect(html).toContain("Option 1 of 2");
   });
 
   it("keeps the flat rows without them", () => {

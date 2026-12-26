@@ -12,6 +12,7 @@ export const COMPOSER_KO: Record<string, string> = {
   "Next question": "다음 질문",
   "Previous option": "이전 선택지",
   "Next option": "다음 선택지",
+  "Option {n} of {count}": "선택지 {n} / {count}",
   "Edit queued message": "대기 중인 메시지 편집",
   "Sent to Pi · waiting for transcript": "Pi로 보냄 · 대화 기록을 기다리는 중",
   "Sent to Pi · transcript confirmation unavailable": "Pi로 보냄 · 대화 기록을 확인할 수 없음",

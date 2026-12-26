@@ -9,6 +9,8 @@ import { MarkdownImage, MarkdownImageContext } from "./Markdown.tsx";
 
 /** no scroll event for this long: the track rests on a slide */
 const SETTLE_MS = 150;
+/** a second press this soon belongs to the one that brought the option in */
+const DOUBLE_MS = 500;
 const ANSWER = "button.prompt-card-option, .prompt-card-option input";
 const PICTURE = ".markdown-image-open";
 
@@ -44,19 +46,22 @@ function OptionPicture({ source, label }: { source: string; label: string }) {
  * viewer and the row under it answers: two buttons, never one in the other. An option that is not
  * the one in view is brought into view by a press, never answered by it.
  */
-export function OptionSwipe({ slides, first, className, role, label, busy, ref }: {
+export function OptionSwipe({ slides, first, focused, className, role, label, busy, ref }: {
   slides: OptionSlide[];
   /** the option to open on: the one the menu stands on */
   first: number | null;
+  /** the option that had the focus as a plain row, before its pictures came: it opens there and keeps it */
+  focused: number | null;
   className: string; role?: "group"; label?: string; busy: boolean;
   ref?: Ref<OptionSwipeHandle>;
 }) {
   const t = useT();
   const track = useRef<HTMLDivElement>(null);
-  const [current, setCurrent] = useState(() => Math.max(0, slides.findIndex((slide) => slide.index === first)));
+  const [current, setCurrent] = useState(() => Math.max(0, slides.findIndex((slide) => slide.index === (focused ?? first))));
   const now = useRef(current);
   // where a press or a key sent the track: the slides it passes on the way are not picked up
   const heading = useRef(false);
+  const broughtIn = useRef(-Infinity);
   const settle = useRef<number | undefined>(undefined);
 
   const show = (at: number): void => { now.current = at; setCurrent(at); };
@@ -102,7 +107,10 @@ export function OptionSwipe({ slides, first, className, role, label, busy, ref }
     waitSettled();
   };
 
-  useLayoutEffect(() => { if (now.current > 0) place(now.current, false); }, []);
+  useLayoutEffect(() => {
+    if (now.current > 0) place(now.current, false);
+    if (focused !== null) track.current?.children[now.current]?.querySelector<HTMLElement>(ANSWER)?.focus({ preventScroll: true });
+  }, []);
   // a turned phone, or the card unfolded again: the same option stays in view
   useEffect(() => {
     const node = track.current;
@@ -131,11 +139,15 @@ export function OptionSwipe({ slides, first, className, role, label, busy, ref }
     <div className={`${className} option-swipe`} role={role} aria-label={label} aria-busy={busy}>
       <div className="option-swipe-track" ref={track} onPointerDown={byHand} onWheel={byHand} onScroll={() => { if (!heading.current) read(); waitSettled(); }}>
         {slides.map((slide, at) => (
-          <div key={slide.index} className={`option-slide${at === current ? " is-current" : ""}`} role="group" aria-label={t("{n} of {count}", { n: at + 1, count: slides.length })}
+          <div key={slide.index} className={`option-slide${at === current ? " is-current" : ""}`} role="group" aria-label={t("Option {n} of {count}", { n: at + 1, count: slides.length })}
             onClickCapture={(event) => {
-              if (at === now.current) return;
+              const inView = at === now.current;
+              // a key's click has no detail: it is never the second half of a double click
+              if (inView && (event.detail === 0 || performance.now() - broughtIn.current > DOUBLE_MS)) return;
               event.preventDefault();
               event.stopPropagation();
+              if (inView) return;
+              broughtIn.current = performance.now();
               go(at);
             }}>
             {slide.source !== null && <OptionPicture source={slide.source} label={slide.label} />}
@@ -147,7 +159,7 @@ export function OptionSwipe({ slides, first, className, role, label, busy, ref }
         <div className="option-swipe-nav">
           <button type="button" className="icon-button option-swipe-step" aria-label={t("Previous option")} title={t("Previous option")} aria-disabled={current === 0} onClick={() => go(current - 1)}><ChevronLeft aria-hidden="true" /></button>
           <span className="option-swipe-dots" aria-hidden="true">{slides.map((slide, at) => <i key={slide.index} className={at === current ? "is-current" : undefined} />)}</span>
-          <span className="option-swipe-count">{t("{n} of {count}", { n: current + 1, count: slides.length })}</span>
+          <span className="option-swipe-count">{t("Option {n} of {count}", { n: current + 1, count: slides.length })}</span>
           <button type="button" className="icon-button option-swipe-step" aria-label={t("Next option")} title={t("Next option")} aria-disabled={current === slides.length - 1} onClick={() => go(current + 1)}><ChevronRight aria-hidden="true" /></button>
         </div>
       )}

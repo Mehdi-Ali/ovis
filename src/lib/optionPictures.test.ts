@@ -51,6 +51,17 @@ describe("pictures from the screen", () => {
     expect(optionPictures(prompt(["Red"], { screen_words }), [])).toEqual({ sources: ["r.png"], words: "I changed the icon (icon.png)." });
     expect(optionPictures(prompt(["Red"], { screen_words: "See the icon (icon.png)." }), [])).toBeNull();
   });
+  it("gives an option only the image that is named as it, not one whose name ends in its label", () => {
+    const screen_words = "Red (r.png)\nBlue (b.png)\nRed vs blue (cmp.png)\nCurrent red (old.png)";
+    expect(optionPictures(prompt(["Red", "Blue"], { screen_words }), [])).toEqual({ sources: ["r.png", "b.png"], words: "Red vs blue (cmp.png)\nCurrent red (old.png)" });
+  });
+  it("takes no remark in brackets for an image", () => {
+    for (const screen_words of ["I like Red (it matches the old\nicon, see icon.png).", "Red (see icon.png)"]) expect(optionPictures(prompt(["Red"], { screen_words }), [])).toBeNull();
+  });
+  it("takes a name the terminal wrapped, or listed, out of the words whole", () => {
+    expect(optionPictures(prompt(["Ring on the ground far away", "Bar"], { screen_words: "Look:\nRing on the ground\nfar away (a.png)\n- Bar\n(D:/my pics/b.png)" }), []))
+      .toEqual({ sources: ["a.png", "D:/my pics/b.png"], words: "Look:" });
+  });
   it("has no words left when the reply was pictures only", () => {
     expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Red (r.png) Blue (b.png)" }), [])).toEqual({ sources: ["r.png", "b.png"], words: null });
   });
