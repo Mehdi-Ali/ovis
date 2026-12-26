@@ -77,6 +77,24 @@ describe("pictures from the screen", () => {
   it("finds a name wrapped inside a word in a script without spaces", () => {
     expect(optionPictures(prompt(["地面上的圆环"], { screen_words: "地面上\n的圆环 (a.png)" }), [])).toEqual({ sources: ["a.png"], words: null });
   });
+  it("finds a path cut before its first folder, inside its ending, or before the closing bracket", () => {
+    for (const cut of ["(_proces\ns/pictures/a.png)", "(_process/pictures/a.\npng)", "(_process/pictures/a.pn\ng)", "(_process/pictures/a.png\n)"]) {
+      expect(optionPictures(prompt(["Red"], { screen_words: `- Red ${cut}` }), [])).toEqual({ sources: ["_process/pictures/a.png"], words: null });
+    }
+  });
+  it("takes the picture on the screen over an older one in the chat", () => {
+    const older = [said(text("![Red](old-r.png)\n![Blue](old-b.png)"))];
+    expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Here are the new ones\nRed (r.png)\nBlue (b.png)" }), older)?.sources).toEqual(["r.png", "b.png"]);
+  });
+  it("finds a label and a path that hold brackets", () => {
+    expect(optionPictures(prompt(["Icon (icon.png)", "B"], { screen_words: "Icon (icon.png) (a.png)\nB (b(1).png)" }), [])).toEqual({ sources: ["a.png", "b(1).png"], words: null });
+    expect(optionPictures(prompt(["Ring [new]", "B"]), [said(text("![Ring [new]](a.png)\n![B](b(1).png)"))])?.sources).toEqual(["a.png", "b(1).png"]);
+  });
+  it("reads a long line of lead-ins without delay", () => {
+    const started = performance.now();
+    optionPictures(prompt(["Red", "Blue"], { screen_words: `${": ".repeat(5990)}Red (a.png)` }), []);
+    expect(performance.now() - started).toBeLessThan(200);
+  });
   it("has no words left when the reply was pictures only", () => {
     expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Red (r.png) Blue (b.png)" }), [])).toEqual({ sources: ["r.png", "b.png"], words: null });
   });

@@ -7,10 +7,13 @@ import type { ConversationTurn, InteractivePrompt } from "../../shared/protocol.
 
 import { askedQuestions } from "../../shared/askQuestions.ts";
 
-const IMAGE_RE = /!\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"\n]*")?\s*\)/g;
+const IMAGE_RE = /!\[((?:[^[\]\n]|\[[^[\]\n]*\])*)\]\(\s*(?:<([^>\n]+)>|((?:[^()\s]|\([^()\s]*\))+))(?:\s+"[^"\n]*")?\s*\)/g;
 const CODE_RE = /^[ \t]*(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^[ \t]*\1[^\n]*$|$(?![\s\S]))|`[^`\n]*`/gm;
+/** the pane's edge can cut an address anywhere, its ending too */
+const CUT = "(?:\\s*\\n\\s*)?";
+const ENDINGS = ["png", "jpg", "jpeg", "gif", "webp", "svg", "avif", "bmp"].map((ending) => [...ending].join(CUT)).join("|");
 /** how Claude Code's terminal draws a markdown image: `Ring on the ground (pictures/ring.png)` */
-const DRAWN_RE = /\(([^()]+?\.(?:png|jpe?g|gif|webp|svg|avif|bmp))\)/gi;
+const DRAWN_RE = new RegExp(`\\(((?:[^()]|\\([^()\\s]*\\))+?\\.${CUT}(?:${ENDINGS}))${CUT}\\)`, "gi");
 /** a path that says where it starts: only such a one may hold a space, a remark in brackets holds them too */
 const PLACED_RE = /^(?:[A-Za-z]:[\\/]|file:|[/~\\]|\.{1,2}[\\/])/;
 const MARKER_RE = /^\s*(?:[-*•]|\d+[.)])\s+/;
@@ -27,6 +30,9 @@ const BETWEEN_RE = /^[\s,;|·、，]+/;
 const LEAD_IN_RE = /:\s+|：\s*/g;
 /** what ends the words before a name that starts on its own line: anything else may be the name's own start, wrapped */
 const ENDED_RE = /(?:^|\n[ \t]*\n|[):.!?;,…。！？：；，、])\s*$/;
+
+/** a remark's first word, ahead of the file it names */
+const REMARK_RE = /^\s*[a-z.:]{1,8}\s*\n[^\\/]*$/i;
 
 const plain = (text: string): string => text.replace(/\(recommended\)/gi, " ").replace(/[*_`]/g, "").replace(/\s+/g, " ").replace(UNSPACED_GAP_RE, "").trim().toLowerCase();
 
@@ -57,6 +63,8 @@ function optionNamed(names: readonly string[][], name: string): number {
  */
 function drawnName(names: readonly string[][], words: string, from: number, end: number): { index: number; start: number; sure: boolean } | null {
   let found: { index: number; start: number; sure: boolean } | null = null;
+  // marks and spaces that a name is compared without make it longer as drawn, never by this much
+  const furthest = end - Math.max(...names.flat().map((name) => name.length)) - 200;
   let longest = 0;
   let stop = end;
   for (let lines = 0; lines <= WRAPPED_LINES; lines += 1) {
@@ -67,13 +75,14 @@ function drawnName(names: readonly string[][], words: string, from: number, end:
     if (line === from) skipped.push(BETWEEN_RE.exec(drawn)?.[0].length ?? 0);
     const leads = [...drawn.matchAll(LEAD_IN_RE)].map((match) => match.index + match[0].length);
     for (const at of [...skipped, ...leads]) {
+      if (line + at < furthest) continue;
       const name = plain(words.slice(line + at, end));
       const index = optionNamed(names, name);
       if (index < 0 || name.length <= longest) continue;
       // `1. Red: Red (r.png)`: a lead-in that is the label again goes with the name
       const lead = leads.includes(at) ? plain(drawn.slice(0, at).replace(MARKER_RE, "").replace(/[:：]\s*$/, "")) : "";
       const start = leads.includes(at) && optionNamed(names, lead) !== index ? line + at : line;
-      found = { index, start, sure: start === from || ENDED_RE.test(words.slice(from, start)) };
+      found = { index, start, sure: start === from || at === skipped[1] && at > 0 || ENDED_RE.test(words.slice(from, start)) };
       longest = name.length;
     }
     if (line === from) break;
@@ -86,8 +95,7 @@ function drawnName(names: readonly string[][], words: string, from: number, end:
 function drawnPath(drawn: string): string | null {
   const path = drawn.replace(/\s*\n\s*/g, "");
   if (PLACED_RE.test(path)) return path;
-  // only a path longer than the pane is cut inside a word, and such a one has a folder on its first line
-  return /\s/.test(path) || (drawn.includes("\n") && !/[\\/]/.test(drawn.slice(0, drawn.indexOf("\n")))) ? null : path;
+  return /\s/.test(path) || REMARK_RE.test(drawn) ? null : path;
 }
 
 /** The agent's words since the user last spoke or answered a question, oldest first. */
@@ -135,15 +143,15 @@ export function optionPictures(prompt: InteractivePrompt, turns: readonly Conver
     for (const match of words.matchAll(DRAWN_RE)) {
       const path = drawnPath(match[1]!);
       const named = path === null ? null : drawnName(names, words, from, match.index);
+      if (path === null || named === null) continue;
       from = match.index + match[0].length;
-      if (path !== null && named !== null) drawn.push({ ...named, end: from, path });
+      drawn.push({ ...named, end: from, path });
     }
-    const inChat = sources.map((source) => source !== null);
     let kept = "";
     let offset = 0;
     for (const image of drawn) {
-      // a name that may be the end of longer words counts only for an option nothing else shows
-      if (!image.sure && (inChat[image.index] || drawn.some((other) => other.sure && other.index === image.index))) continue;
+      // a name that may be the end of longer words gives way to a sure one
+      if (!image.sure && drawn.some((other) => other.sure && other.index === image.index)) continue;
       sources[image.index] = image.path;
       kept += words.slice(offset, image.start);
       offset = image.end;
