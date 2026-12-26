@@ -111,6 +111,7 @@
   "scripts/sidebar-background-workspaces-demo-regression.ts": 14,
   "scripts/agent-helpers-fold-demo-regression.ts": 14,
   "scripts/agent-groups-demo-regression.ts": 14,
+  "scripts/option-swipe-browser-qa.ts": 14,
   "scripts/phone-split-grid-demo-regression.ts": 14,
   "scripts/droplet-demo-regression.ts": 13,
   "scripts/reply-comments-demo-regression.ts": 13,

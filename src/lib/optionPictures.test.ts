@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ConversationPart, ConversationTurn, InteractivePrompt } from "../../shared/protocol.ts";
 
-import { optionPictures } from "./optionPictures.ts";
+import { keptPictures, optionPictures } from "./optionPictures.ts";
 
 const prompt = (labels: (string | [string, string])[], more: Partial<InteractivePrompt> = {}): InteractivePrompt => ({
   id: "q", agent: "claude", kind: "question", title: "Charge", question: "Which one?", body: null,
@@ -53,5 +53,14 @@ describe("pictures from the screen", () => {
   });
   it("has no words left when the reply was pictures only", () => {
     expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Red (r.png) Blue (b.png)" }), [])).toEqual({ sources: ["r.png", "b.png"], words: null });
+  });
+});
+
+describe("keptPictures", () => {
+  it("holds a question's pictures when a later read has fewer, and none for the next question", () => {
+    const first = keptPictures(null, 1, { sources: ["a.png", null], words: null });
+    expect(keptPictures(first, 1, null)?.sources).toEqual(["a.png", null]);
+    expect(keptPictures(first, 1, { sources: [null, "b.png"], words: null })?.sources).toEqual(["a.png", "b.png"]);
+    expect(keptPictures(first, 2, null)).toBeNull();
   });
 });

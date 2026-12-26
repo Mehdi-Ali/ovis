@@ -102,6 +102,7 @@ const ImageViewerContext = createContext<(images: GalleryImage[], index: number)
 const ToolPathRootContext = createContext<string | null>(null);
 import type { TypedAnswer } from "../lib/promptAnswer.ts";
 import { polledPrompt, screenWordsToShow } from "../lib/promptText.ts";
+import { keptPictures, optionPictures, type KeptPictures } from "../lib/optionPictures.ts";
 import { CARD_TEXT_PREFIX, paneLifetimes } from "../lib/paneLifetime.ts";
 import { composerDraftKey, composerDrafts } from "../lib/composerDraft.ts";
 import type { ConversationSearchMatch } from "../../shared/conversation-search.ts";
@@ -2403,9 +2404,15 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
   const focusPrompt = useCallback(() => {
     const card = promptDock?.querySelector<HTMLElement>(".prompt-card");
     if (!card) return;
-    const control = card.querySelector<HTMLElement>(".prompt-card-options button:not([disabled]), .prompt-card-options input:not([disabled])") ?? card.querySelector<HTMLElement>("button:not([disabled]), input:not([disabled])");
+    // with pictures, the option in view, not the picture over it
+    const control = card.querySelector<HTMLElement>(".option-slide.is-current :is(button.prompt-card-option, .prompt-card-option input):not([disabled])")
+      ?? card.querySelector<HTMLElement>(".prompt-card-options button:not([disabled]), .prompt-card-options input:not([disabled])") ?? card.querySelector<HTMLElement>("button:not([disabled]), input:not([disabled])");
     control?.focus();
   }, [promptDock]);
+  const pictures = useMemo(() => prompt === null ? null : optionPictures(prompt, state.source === "conversation" ? state.turns : []), [prompt, state]);
+  const picturesKept = useRef<KeptPictures | null>(null);
+  picturesKept.current = keptPictures(picturesKept.current, promptOccurrence.current.count, pictures);
+  const screenWords = prompt === null ? null : screenWordsToShow(prompt, state.source === "conversation" ? state.turns : []);
   const promptUp = prompt !== null;
   const peekSentAt = useRef<{ peek: TerminalPeek; at: string } | null>(null);
   useEffect(() => {
@@ -2575,7 +2582,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
       input card, where PaneTerminal keeps its place. The prompt itself (its poll, the answer, the
       re-read) stays here. */}
   {prompt !== null && promptDock !== null && createPortal(
-    <PromptCard key={promptOccurrence.current.count} paneId={paneId} prompt={prompt} context={promptContext} watching={watching} answered={answeredPrompt === prompt.id} stale={promptStale} screenWords={screenWordsToShow(prompt, state.source === "conversation" ? state.turns : [])} typedAnswer={pendingAnswer?.promptId === prompt.id ? pendingAnswer.answer : null} onTypedAnswerDone={() => onPendingAnswerDone?.(paneId, prompt.id)} onPromptChanged={() => setPromptPollKey((key) => key + 1)} initialText={heldCardText?.promptId === prompt.id && heldCardText.session === agentSession ? heldCardText.text : undefined} onTextChange={(text, cardGone) => trackCardText(prompt.id, cardLifetime, text, cardGone)} onAnswered={(toMessageBox) => {
+    <PromptCard key={promptOccurrence.current.count} paneId={paneId} prompt={prompt} context={promptContext} watching={watching} answered={answeredPrompt === prompt.id} stale={promptStale} screenWords={screenWords === null || pictures === null || watching ? screenWords : pictures.words} pictures={watching ? null : picturesKept.current?.sources ?? null} typedAnswer={pendingAnswer?.promptId === prompt.id ? pendingAnswer.answer : null} onTypedAnswerDone={() => onPendingAnswerDone?.(paneId, prompt.id)} onPromptChanged={() => setPromptPollKey((key) => key + 1)} initialText={heldCardText?.promptId === prompt.id && heldCardText.session === agentSession ? heldCardText.text : undefined} onTextChange={(text, cardGone) => trackCardText(prompt.id, cardLifetime, text, cardGone)} onAnswered={(toMessageBox) => {
       onPromptAnswered?.(toMessageBox);
       setAnsweredPrompt(prompt.id);
       lastPrompts.delete(paneStorageId(machineId, paneId));

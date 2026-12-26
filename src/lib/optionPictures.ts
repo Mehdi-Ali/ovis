@@ -99,3 +99,15 @@ export function optionPictures(prompt: InteractivePrompt, turns: readonly Conver
   }
   return sources.some((source) => source !== null) ? { sources, words } : null;
 }
+
+export interface KeptPictures { asked: number; sources: readonly (string | null)[] }
+
+/**
+ * A question keeps the pictures once found for it: its words leave the screen, and its reply the
+ * last page of the chat, while it still waits. `asked` tells one asking from the next.
+ */
+export function keptPictures(kept: KeptPictures | null, asked: number, found: OptionPictures | null): KeptPictures | null {
+  const before = kept?.asked === asked ? kept : null;
+  if (found === null || before === null) return found === null ? before : { asked, sources: found.sources };
+  return { asked, sources: before.sources.map((source, index) => found.sources[index] ?? source) };
+}

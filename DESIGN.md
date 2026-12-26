@@ -4216,6 +4216,23 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   and focus fill a row `--bg-hover`; a checked or typed pick gets `--accent-tint` + an `--accent`
   border and keycap. A `(Recommended)` suffix, the agent's own mark, renders as a tag. On a
   coarse pointer a row is `--touch-target` tall.
+- A question whose options have pictures shows one option at a time (`.option-swipe`,
+  `OptionSwipe.tsx`). The question tools carry no picture, so the agent writes markdown images in
+  its words before the question, each with the option's label as its alt text
+  (`lib/optionPictures.ts` reads them from the chat, or from the terminal's `screen_words` while the
+  reply is not saved yet). Each option is a slide: a `--border-strong` outline at `--radius-lg` on
+  `--bg-panel`, the picture (at most 40% of the app tall, whole, never cropped) over the option's
+  usual row. The slide is 88% of the track on a phone and 62% from 769px, so the next one's edge
+  shows. Dots (`--accent` for the one in view) and `1 of 4` stand under it, with arrows where any
+  pointer is fine; Left and Right step too, except in a text field, and take the focus along. The
+  track is native scrolling with scroll snap, so a swipe never presses anything. The picture opens
+  the chat's image viewer (a `--card-glass` mark in its corner says so) and the row answers: two
+  buttons side by side in the markup, never nested. A press on an option that is not in view brings
+  it in and does not answer. This card takes up to 80% of the app, keeps its header in place and
+  scrolls as a whole. A question without pictures, a device that may only watch, and every
+  approval keep the flat rows. No coding-agent app looked at shows a picture per option (the Claude
+  and Codex question cards list text rows); the swipe follows the phone's own photo carousels, on
+  the owner's pick among four mock-ups.
 - An omp Ask card whose text is the agent's own Markdown (`text_format: "markdown"`, #1644) draws
   its question as the chat draws an agent's message (`.markdown`, kept at the question's
   `--fs-md`), and its labels and descriptions as inline Markdown: emphasis and code (the chat's

@@ -14,6 +14,7 @@ import { useT, type Translate } from "../lib/i18n.ts";
 import { userErrorMessage, type UserError } from "../lib/userError.ts";
 import { OpenFileContext } from "../lib/filePaths.ts";
 import { InlineMarkdown, Markdown } from "./Markdown.tsx";
+import { OptionSwipe, type OptionSlide, type OptionSwipeHandle } from "./OptionSwipe.tsx";
 
 /** the longest note the bridge types into Claude's note editor (FOLLOWUP_MAX in server/prompt.ts) */
 const NOTE_MAX = 2000;
@@ -43,11 +44,13 @@ export interface PromptCardProps {
   stale?: boolean;
   screenWords?: string | null;
   context?: string | null;
+  /** by option index, the picture the agent drew for it (lib/optionPictures.ts): the options are then swiped through */
+  pictures?: readonly (string | null)[] | null;
   /** this device may only watch: the PC refuses its answers, so the card offers none and sends none, and says why */
   watching?: boolean;
 }
 
-export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, initialText, onAnswered, answered = false, typedAnswer = null, onTypedAnswerDone, stale = false, screenWords = null, context = null, watching = false }: PromptCardProps) {
+export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, initialText, onAnswered, answered = false, typedAnswer = null, onTypedAnswerDone, stale = false, screenWords = null, context = null, pictures = null, watching = false }: PromptCardProps) {
   const t = useT();
   const { answerPanePrompt } = useMachineApi();
   const machineId = useMachineId();
@@ -77,6 +80,7 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
   const [foldedByUser, setFoldedByUser] = useState(false);
   const folded = foldedByUser && typedAnswer?.option_index === undefined;
   const cardRef = useRef<HTMLElement | null>(null);
+  const swipe = useRef<OptionSwipeHandle | null>(null);
   const confirmRef = useRef<HTMLDivElement | null>(null);
   // the control Enter or Space last went down on: the click that follows on it is that key's
   const keyed = useRef<EventTarget | null>(null);
@@ -168,9 +172,64 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
   const navigationBlocked = blocksStepNavigation(prompt, selected, custom);
   const stepsHeld = navigationBlocked || typedAnswer?.option_index !== undefined;
 
+  const optionsClass = `prompt-card-options${watching ? " is-unavailable" : ""}`;
+  const optionsRole = prompt.multi_select ? "group" : undefined;
+  const optionsLabel = prompt.multi_select ? words.question : undefined;
+  const optionRows = prompt.options.map((option, index) => {
+    if (index === prompt.custom_option_index) return null;
+    const { text, recommended } = labelOf(words.label(index));
+    const description = words.description(index);
+    // The same words, as text, are the option's description: in a hidden span beside the option
+    // (inside it they would join its name), which its aria-describedby names
+    const scope = approvalScope(prompt, index);
+    const scopeId = scope === null ? undefined : `${scopeIdBase}-${index}`;
+    const scopeText = scope === null ? null : <span id={scopeId} className="visually-hidden">{scopeCue(t, scope)}</span>;
+    const content = (
+      <span className="prompt-card-option-text">
+        <span className="prompt-card-option-label">{markdown ? <InlineMarkdown>{text}</InlineMarkdown> : text}{recommended && <> <span className="prompt-card-tag">{t("Recommended")}</span></>}{scope !== null && <span className="prompt-card-tag prompt-card-scope" data-scope={scopeCue(t, scope)} aria-hidden="true" />}</span>
+        {description !== null && <span className="prompt-card-option-description">{markdown ? <InlineMarkdown>{description}</InlineMarkdown> : description}</span>}
+      </span>
+    );
+    const number = <span className="prompt-card-number"><span aria-hidden="true">{index + 1}</span><span className="visually-hidden">{index + 1}.</span></span>;
+    const described = option.description !== null ? " has-description" : "";
+    // Claude draws an option's preview for the one under its cursor only, beside its menu (#1212)
+    const shown = prompt.option_preview?.option_index === index ? prompt.option_preview : null;
+    const preview = shown !== null && (
+      <div className="prompt-card-option-preview" role="group" aria-label={t("Preview of {option}", { option: text })}>
+        <pre>{shown.text}</pre>
+        {shown.hidden_lines !== undefined && <p className="prompt-card-hint">{t("{n} more lines Claude left out", { n: shown.hidden_lines })}</p>}
+      </div>
+    );
+    if (prompt.multi_select) {
+      const checked = selected.has(index);
+      return (
+        <Fragment key={index}>
+          <label className={`prompt-card-option${described}${checked ? " is-checked" : ""}`} title={watchReason}>
+            <input type="checkbox" checked={checked} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} onChange={() => toggle(index)} />
+            {number} {content}
+          </label>
+          {scopeText}
+          {preview}
+        </Fragment>
+      );
+    }
+    const isSelected = prompt.default_option_index === index;
+    return (
+      <Fragment key={index}>
+        <button type="button" className={`prompt-card-option${described}${typedAnswer?.option_index === index ? " is-typed" : ""}${isSelected ? " is-selected" : ""}`} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} title={watchReason} onClick={(event) => void answer({ option_index: index }, event)}>
+          {number} {content}
+        </button>
+        {scopeText}
+        {preview}
+      </Fragment>
+    );
+  });
+  const slides = pictures === null ? [] : optionRows.flatMap((option, index): OptionSlide[] => option === null ? []
+    : [{ index, label: labelOf(words.label(index)).text, source: pictures[index] ?? null, option }]);
+
   return (
-    <section className={`prompt-card${folded ? " is-folded" : ""}`} ref={cardRef} role="region" aria-label={t("Agent is asking")} aria-describedby={context ? contextId : undefined}
-      onKeyDown={(event) => { down.current = null; keyed.current = event.key === "Enter" || event.key === " " ? event.target : null; }}
+    <section className={`prompt-card${folded ? " is-folded" : ""}${pictures !== null && hasChoices ? " has-pictures" : ""}`} ref={cardRef} role="region" aria-label={t("Agent is asking")} aria-describedby={context ? contextId : undefined}
+      onKeyDown={(event) => { down.current = null; keyed.current = event.key === "Enter" || event.key === " " ? event.target : null; swipe.current?.onKeyDown(event); }}
       onPointerDown={(event) => {
         keyed.current = null;
         const button = (event.target as Element).closest("button");
@@ -298,57 +357,9 @@ export function PromptCard({ paneId, prompt, onPromptChanged, onTextChange, init
       {hasChoices && (
         /* busy on the options alone, never on the card: a live region inside an aria-busy subtree is not
            read (Chromium), and the status line below has to be */
-        <div className={`prompt-card-options${watching ? " is-unavailable" : ""}`} role={prompt.multi_select ? "group" : undefined} aria-label={prompt.multi_select ? words.question : undefined} aria-busy={pending}>
-          {prompt.options.map((option, index) => {
-            if (index === prompt.custom_option_index) return null;
-            const { text, recommended } = labelOf(words.label(index));
-            const description = words.description(index);
-            // The same words, as text, are the option's description: in a hidden span beside the option
-            // (inside it they would join its name), which its aria-describedby names
-            const scope = approvalScope(prompt, index);
-            const scopeId = scope === null ? undefined : `${scopeIdBase}-${index}`;
-            const scopeText = scope === null ? null : <span id={scopeId} className="visually-hidden">{scopeCue(t, scope)}</span>;
-            const content = (
-              <span className="prompt-card-option-text">
-                <span className="prompt-card-option-label">{markdown ? <InlineMarkdown>{text}</InlineMarkdown> : text}{recommended && <> <span className="prompt-card-tag">{t("Recommended")}</span></>}{scope !== null && <span className="prompt-card-tag prompt-card-scope" data-scope={scopeCue(t, scope)} aria-hidden="true" />}</span>
-                {description !== null && <span className="prompt-card-option-description">{markdown ? <InlineMarkdown>{description}</InlineMarkdown> : description}</span>}
-              </span>
-            );
-            const number = <span className="prompt-card-number"><span aria-hidden="true">{index + 1}</span><span className="visually-hidden">{index + 1}.</span></span>;
-            const described = option.description !== null ? " has-description" : "";
-            // Claude draws an option's preview for the one under its cursor only, beside its menu (#1212)
-            const shown = prompt.option_preview?.option_index === index ? prompt.option_preview : null;
-            const preview = shown !== null && (
-              <div className="prompt-card-option-preview" role="group" aria-label={t("Preview of {option}", { option: text })}>
-                <pre>{shown.text}</pre>
-                {shown.hidden_lines !== undefined && <p className="prompt-card-hint">{t("{n} more lines Claude left out", { n: shown.hidden_lines })}</p>}
-              </div>
-            );
-            if (prompt.multi_select) {
-              const checked = selected.has(index);
-              return (
-                <Fragment key={index}>
-                  <label className={`prompt-card-option${described}${checked ? " is-checked" : ""}`} title={watchReason}>
-                    <input type="checkbox" checked={checked} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} onChange={() => toggle(index)} />
-                    {number} {content}
-                  </label>
-                  {scopeText}
-                  {preview}
-                </Fragment>
-              );
-            }
-            const isSelected = prompt.default_option_index === index;
-            return (
-              <Fragment key={index}>
-                <button type="button" className={`prompt-card-option${described}${typedAnswer?.option_index === index ? " is-typed" : ""}${isSelected ? " is-selected" : ""}`} disabled={held} aria-describedby={describedBy(scopeId, watchDescribed)} title={watchReason} onClick={(event) => void answer({ option_index: index }, event)}>
-                  {number} {content}
-                </button>
-                {scopeText}
-                {preview}
-              </Fragment>
-            );
-          })}
-        </div>
+        pictures === null
+          ? <div className={optionsClass} role={optionsRole} aria-label={optionsLabel} aria-busy={pending}>{optionRows}</div>
+          : <OptionSwipe ref={swipe} className={optionsClass} role={optionsRole} label={optionsLabel} busy={pending} slides={slides} first={prompt.default_option_index ?? null} />
       )}
       {prompt.accepts_notes === true && (
         <div className="prompt-card-custom">
