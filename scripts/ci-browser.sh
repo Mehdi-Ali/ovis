@@ -242,6 +242,7 @@ run_script scripts/pane-mute-demo-regression.ts
 run_script scripts/pane-mute-captures-demo-regression.ts
 run_script scripts/workspace-touch-reorder-demo-regression.ts
 run_script scripts/prompt-dock-demo-regression.ts
+run_script scripts/option-swipe-browser-qa.ts
 run_script scripts/prompt-card-timing-demo-regression.ts
 run_script scripts/opencode-prompt-regression.ts
 run_script scripts/pi-questionnaire-browser-regression.ts

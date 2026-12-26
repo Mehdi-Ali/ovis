@@ -92,6 +92,18 @@ it("leaves relative Chat targets for the pane API and uses its canonical result 
   expect(preview).toEqual({ kind: "inline", url: "/repo/subproject/out/a b.png", name: "a b.png" });
 });
 
+it("asks the PC for a Windows drive path in Chat, and never for a drive-relative one or a share", async () => {
+  const paths: string[] = [];
+  const preview = (src: string) => markdownImagePreview(src, null, async (path) => {
+    paths.push(path);
+    return { path, name: "a.png", size: 2, modified: "", mime: "image/png", kind: "image" };
+  }, (path) => path);
+  for (const src of ["D:/pics/a%20b.png", "d:\\pics\\a.png", "file:///D:/pics/a.png"]) expect((await preview(src))?.kind).toBe("inline");
+  expect(paths).toEqual(["D:/pics/a b.png", "d:\\pics\\a.png", "D:/pics/a.png"]);
+  for (const src of ["D:a.png", "\\\\host\\a.png", "file://host/a.png", "D:/a%00.png", "a\\b.png"]) expect(await preview(src)).toBeNull();
+  expect(paths).toHaveLength(3);
+});
+
 it("distinguishes failed Chat lookups from permanently unsupported references", async () => {
   const url = () => "must-not-load";
   for (const status of [404, 408, 429, 500, 503]) {

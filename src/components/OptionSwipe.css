@@ -1,0 +1,213 @@
+/* A question whose options have pictures (OptionSwipe.tsx): one option at a time, the next one's
+   edge in sight. The browser's own scrolling moves it, so a drag is never a tap. */
+.option-swipe {
+  gap: var(--space-2);
+}
+
+.option-swipe-track {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  overflow-y: hidden;
+  /* not the browser's Back at the first option */
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.option-swipe-track::-webkit-scrollbar {
+  display: none;
+}
+
+.option-slide {
+  flex: none;
+  width: 88%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  overflow: clip;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  border: var(--hairline) solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--bg-panel);
+}
+
+.option-slide:only-child {
+  width: 100%;
+}
+
+.option-slide > .prompt-card-option {
+  flex: 1 0 auto;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  /* inside: the slide clips what is drawn around it */
+  outline-offset: calc(-1 * var(--space-half));
+}
+
+.option-slide > .prompt-card-option:first-child {
+  border-radius: var(--radius-lg);
+}
+
+.option-slide > .prompt-card-option-preview {
+  margin-inline-end: var(--space-3);
+}
+
+.option-slide-picture {
+  --option-picture-h: calc(var(--app-height, 100dvh) * 0.4);
+  position: relative;
+  flex: none;
+  background: var(--bg);
+}
+
+.option-slide-picture .markdown-image-open {
+  outline-offset: calc(-1 * var(--space-half));
+}
+
+.option-slide-picture .markdown-image {
+  display: block;
+  margin-inline: auto;
+  max-height: var(--option-picture-h);
+  -webkit-user-drag: none;
+}
+
+.option-slide-picture .image-slot.is-loading,
+.option-slide-picture .image-slot.is-failed {
+  display: block;
+  width: 100%;
+  margin-inline: auto;
+  aspect-ratio: 16 / 9;
+  max-height: var(--option-picture-h);
+}
+
+.option-slide-picture .image-slot.is-loading.is-sized {
+  width: min(100%, var(--image-width), calc(var(--option-picture-h) * var(--image-aspect)));
+  aspect-ratio: var(--image-ratio);
+}
+
+.option-slide-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
+  padding: var(--space-3);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.option-slide-missing svg {
+  flex: none;
+  width: var(--icon-size);
+  height: var(--icon-size);
+}
+
+.option-slide-picture .markdown-image-unavailable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-bottom: var(--space-3);
+}
+
+/* says that the picture opens: drawn over it, pressed as it */
+.option-slide-zoom {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: none;
+  place-items: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border-radius: var(--radius-sm);
+  background: var(--card-glass);
+  color: var(--text-strong);
+  pointer-events: none;
+}
+
+.option-slide-picture:has(.markdown-image-open) .option-slide-zoom {
+  display: grid;
+}
+
+.option-slide-zoom svg {
+  width: var(--icon-size-xs);
+  height: var(--icon-size-xs);
+}
+
+.option-swipe-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--text-dim);
+  font-size: var(--fs-xs);
+}
+
+.option-swipe-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.option-swipe-dots i {
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.option-swipe-dots i.is-current {
+  background: var(--accent);
+}
+
+/* a finger swipes; the arrows are for a mouse or a trackpad */
+.option-swipe-nav .option-swipe-step {
+  display: none;
+}
+
+.option-swipe-nav .option-swipe-step[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (any-pointer: fine) {
+  .option-swipe-nav .option-swipe-step {
+    display: inline-grid;
+  }
+}
+
+@media (min-width: 769px) {
+  .option-slide {
+    width: 62%;
+  }
+}
+
+/* The card with pictures gets more of the app, and scrolls as a whole under its header. */
+.prompt-card.has-pictures {
+  padding-top: 0;
+  max-height: max(calc(var(--app-height, 100dvh) * 0.8 - var(--prompt-card-strip)), calc(var(--touch-target) * 6));
+  scroll-padding-top: calc(var(--touch-target) + var(--space-3));
+}
+
+.prompt-card.has-pictures .prompt-card-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-top: var(--space-3);
+  background: var(--bg-elevated);
+}
+
+/* no scroll of its own to hold a finger that wants to move the card */
+.prompt-card.has-pictures .prompt-card-words-text {
+  flex: none;
+  min-height: 0;
+  max-height: none;
+}
+
+/* the fold button is a finger tall there already */
+@media (pointer: coarse) {
+  .prompt-card.has-pictures .prompt-card-header {
+    padding-top: 0;
+  }
+}

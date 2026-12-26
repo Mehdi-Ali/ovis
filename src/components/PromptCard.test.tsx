@@ -16,7 +16,7 @@ const goal: InteractivePrompt = {
   own_text: { title: { key: "Goal active" }, labels: { 0: { key: "Close" } } },
 };
 
-const render = (prompt: InteractivePrompt, languages: string[], screenWords: string | null = null, state: Pick<PromptCardProps, "answered" | "stale" | "context"> = {}): string => {
+const render = (prompt: InteractivePrompt, languages: string[], screenWords: string | null = null, state: Pick<PromptCardProps, "answered" | "stale" | "context" | "pictures"> = {}): string => {
   const saved = Object.getOwnPropertyDescriptor(navigator, "languages");
   Object.defineProperty(navigator, "languages", { configurable: true, value: languages });
   try {
@@ -310,5 +310,27 @@ describe("a note on Claude's preview question", () => {
       if (savedWindow) Object.defineProperty(globalThis, "window", savedWindow); else Reflect.deleteProperty(globalThis, "window");
       if (savedAct) Object.defineProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT", savedAct); else Reflect.deleteProperty(globalThis, "IS_REACT_ACT_ENVIRONMENT");
     }
+  });
+});
+
+describe("a question whose options have pictures", () => {
+  const asked: InteractivePrompt = {
+    id: "q", agent: "claude", kind: "question", title: "Charge", question: "Which one?", body: null,
+    options: [{ label: "Bar (Recommended)", description: "Exact" }, { label: "Ring", description: null }, { label: "Type something.", description: null }], multi_select: false, custom_option_index: 2,
+  };
+
+  it("draws a slide per option, its picture beside the button that answers, and none for the custom row", () => {
+    const html = render(asked, ["en"], null, { pictures: ["bar.png", null, null] });
+    expect(html).toContain("has-pictures");
+    expect(html.match(/class="option-slide(?: is-current)?"/g)).toHaveLength(2);
+    expect(html.match(/class="option-slide-picture"/g)).toHaveLength(1);
+    expect(html.indexOf("option-slide-picture")).toBeLessThan(html.indexOf("<button type=\"button\" class=\"prompt-card-option"));
+    expect(html).toContain("Option 1 of 2");
+  });
+
+  it("keeps the flat rows without them", () => {
+    const html = render(asked, ["en"]);
+    expect(html).not.toContain("option-swipe");
+    expect(html).not.toContain("has-pictures");
   });
 });
