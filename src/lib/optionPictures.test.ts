@@ -1,0 +1,57 @@
+import { describe, expect, it } from "bun:test";
+import type { ConversationPart, ConversationTurn, InteractivePrompt } from "../../shared/protocol.ts";
+
+import { optionPictures } from "./optionPictures.ts";
+
+const prompt = (labels: (string | [string, string])[], more: Partial<InteractivePrompt> = {}): InteractivePrompt => ({
+  id: "q", agent: "claude", kind: "question", title: "Charge", question: "Which one?", body: null,
+  options: labels.map((label) => typeof label === "string" ? { label, description: null } : { label: label[0], description: label[1] }),
+  multi_select: false, custom_option_index: null, ...more,
+});
+const said = (...parts: ConversationPart[]): ConversationTurn => ({ role: "assistant", ts: null, parts });
+const text = (value: string): ConversationPart => ({ kind: "text", text: value });
+const tool = (name: string, input: unknown, state: "ok" | "pending" = "ok"): ConversationPart =>
+  ({ kind: "tool", name, summary: "", input: JSON.stringify(input), output: "", state });
+const ask = (state: "ok" | "pending") => tool("AskUserQuestion", { questions: [{ question: "Before?", header: "Before", options: [{ label: "Red", description: "" }] }] }, state);
+
+describe("pictures from the chat", () => {
+  it("gives each option the image named after it, whatever the order, case and Recommended mark", () => {
+    const turns = [said(text("Look:\n![second BAR](D:/pics/a.png)\n![Ring](<my pics/b.png> \"t\")"), tool("Bash", { command: "ls" }))];
+    expect(optionPictures(prompt(["Ring (Recommended)", "Second bar", "Icon"]), turns)).toEqual({ sources: ["my pics/b.png", "D:/pics/a.png", null], words: null });
+  });
+  it("is null for a question without pictures, and for an approval", () => {
+    expect(optionPictures(prompt(["Red", "Blue"]), [said(text("![A sheet](all.png)"))])).toBeNull();
+    expect(optionPictures(prompt(["Red"], { kind: "approval" }), [said(text("![Red](r.png)"))])).toBeNull();
+  });
+  it("never takes a picture from before the last answered question or the user's last message", () => {
+    expect(optionPictures(prompt(["Red"]), [said(text("![Red](old.png)"), ask("ok"), text("Next one."))])).toBeNull();
+    expect(optionPictures(prompt(["Red"]), [said(text("![Red](old.png)")), { role: "user", ts: null, parts: [text("no")] }])).toBeNull();
+    expect(optionPictures(prompt(["Red"]), [said(text("![Red](new.png)"), ask("pending"))])?.sources).toEqual(["new.png"]);
+  });
+  it("takes the last picture of a name, and none from code", () => {
+    expect(optionPictures(prompt(["Red"]), [said(text("![Red](1.png)"), text("![Red](2.png)\n`![Red](3.png)`\n```md\n![Red](4.png)\n```"))])?.sources).toEqual(["2.png"]);
+  });
+  it("finds a label the terminal wrapped into the description", () => {
+    expect(optionPictures(prompt([["Ring on the", "ground Easy to see"], "Ring"]), [said(text("![Ring on the ground](a.png) ![Ring](b.png)"))])?.sources).toEqual(["a.png", "b.png"]);
+  });
+  it("leaves the custom row out", () => {
+    expect(optionPictures(prompt(["Red", "Type something."], { custom_option_index: 1 }), [said(text("![Type something.](a.png)"))])).toBeNull();
+  });
+});
+
+describe("pictures from the screen", () => {
+  it("reads what Claude's terminal draws for an image, joins a cut path, and leaves the other words", () => {
+    const screen_words = "Two pictures.\nRed (D:/logbook/_Tasks/Features/ovis-question-\npictures/red.png)\nDark red (D:/x/dark.png)\n\nPick one.";
+    expect(optionPictures(prompt(["Red", "Dark red"], { screen_words }), [])).toEqual({
+      sources: ["D:/logbook/_Tasks/Features/ovis-question-pictures/red.png", "D:/x/dark.png"], words: "Two pictures.\n\nPick one.",
+    });
+  });
+  it("keeps words that only name a file", () => {
+    const screen_words = "I changed the icon (icon.png).\nRed (r.png)";
+    expect(optionPictures(prompt(["Red"], { screen_words }), [])).toEqual({ sources: ["r.png"], words: "I changed the icon (icon.png)." });
+    expect(optionPictures(prompt(["Red"], { screen_words: "See the icon (icon.png)." }), [])).toBeNull();
+  });
+  it("has no words left when the reply was pictures only", () => {
+    expect(optionPictures(prompt(["Red", "Blue"], { screen_words: "Red (r.png) Blue (b.png)" }), [])).toEqual({ sources: ["r.png", "b.png"], words: null });
+  });
+});
