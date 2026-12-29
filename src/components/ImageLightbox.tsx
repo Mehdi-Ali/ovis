@@ -2,7 +2,7 @@
  * ChatView holds the viewer, not the chat row, so a row scrolled out of the render window does not
  * close it.
  */
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, Copy, Download, ImageOff, Minus, Plus, Scan, X } from "lucide-react";
 
@@ -19,11 +19,16 @@ import { useResourceUrl } from "../lib/useResourceUrl.ts";
 import { getTransport } from "../lib/transport.ts";
 import { FIT, MAX_ZOOM, MIN_ZOOM, PAN_STEP, STEP, zoomAt, type View } from "./MermaidLightbox.tsx";
 
-export function ImageLightbox({ images, index, onClose }: { images: GalleryImage[]; index: number; onClose: () => void }) {
+export function ImageLightbox({ images, index, onClose, ownsBack = true, actions }: {
+  images: GalleryImage[]; index: number; onClose: () => void;
+  /** false where the opener's own address already answers Back (a file link) */
+  ownsBack?: boolean;
+  actions?: ReactNode;
+}) {
   const t = useT();
   const close = useRef<HTMLButtonElement>(null);
   const surface = useFocusTrap<HTMLDivElement>(true, { initialFocus: close });
-  usePhoneSheetBack(onClose);
+  usePhoneSheetBack(onClose, ownsBack);
   useSheetSwipe(surface, onClose);
   const stage = useRef<HTMLDivElement>(null);
   const picture = useRef<HTMLImageElement>(null);
@@ -214,6 +219,7 @@ export function ImageLightbox({ images, index, onClose }: { images: GalleryImage
           {viaShare
             ? <button type="button" className="icon-button" onClick={save} disabled={unavailable || ready === null} aria-label={t("Download")} title={t("Download")}><Download aria-hidden="true" /></button>
             : <a className="icon-button" href={download ?? undefined} download={image.file} aria-label={t("Download")} title={t("Download")}><Download aria-hidden="true" /></a>}
+          {actions}
           <button ref={close} type="button" className="icon-button" onClick={onClose} aria-label={t("Close")} title={t("Close")}><X aria-hidden="true" /></button>
         </div>
         <div

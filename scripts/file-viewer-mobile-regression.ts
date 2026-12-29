@@ -10,7 +10,7 @@ async function checkLayout(): Promise<void> {
   const fixture = mkdtempSync(join(tmpdir(), "ovis-viewer-layout-"));
   const repo = join(import.meta.dir, "..");
   const sharedCss = readFileSync(join(repo, "src/styles.css"), "utf8");
-  const viewerCss = readFileSync(process.env.FILE_VIEWER_CSS ?? join(repo, "src/components/FileViewer.css"), "utf8");
+  const viewerCss = readFileSync(process.env.FILE_VIEWER_CSS ?? join(repo, "src/components/FileViewer.css"), "utf8") + readFileSync(join(repo, "src/components/ImageLightbox.css"), "utf8");
   const entry = join(fixture, "entry.ts");
   writeFileSync(entry, `
     import React from ${JSON.stringify(join(repo, "node_modules/react/index.js"))};
@@ -26,7 +26,7 @@ async function checkLayout(): Promise<void> {
     function Demo() {
       const [open, setOpen] = React.useState(true);
       return React.createElement(SettingsProvider, null, open
-        ? React.createElement(FileViewer, { path, paneId: query.get("kind") === "mutable" ? "fixture-pane" : null, onClose: () => setOpen(false) })
+        ? React.createElement(FileViewer, { path, paneId: query.get("kind") === "mutable" ? "fixture-pane" : null, zoomImages: query.has("zoom"), onTogglePresentation: query.has("zoom") ? () => {} : undefined, onClose: () => setOpen(false) })
         : React.createElement("div", null, React.createElement("p", { id: "closed" }, "Viewer closed"), React.createElement("button", { onClick: () => setOpen(true) }, "Reopen image")));
     }
     createRoot(document.getElementById("root")).render(React.createElement(Demo));
@@ -188,6 +188,36 @@ async function checkLayout(): Promise<void> {
       assert.equal(new URL(await image.getAttribute("src") ?? "", page.url()).href, updated.href, "unchanged metadata keeps the same image identity");
       console.log("PASS same-path image overwrite: reopening uses the latest revision, unchanged metadata keeps its URL");
     } finally { await mutableContext.close(); }
+    for (const touch of [true, false]) {
+      const label = touch ? "zoom viewer, phone" : "zoom viewer, desktop";
+      const width = touch ? 390 : 1280;
+      const context = await browser.newContext({ viewport: { width, height: 844 }, isMobile: touch, hasTouch: touch, locale: "en-US" });
+      try {
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on("pageerror", (error) => errors.push(error.message));
+        page.setDefaultTimeout(10_000);
+        await page.goto(`http://127.0.0.1:${server.port}/?zoom=1&image=wide`);
+        const viewer = page.getByRole("dialog", { name: "Image viewer", exact: true });
+        await page.waitForFunction(() => (document.querySelector<HTMLImageElement>(".image-lightbox-canvas img")?.naturalWidth ?? 0) > 0);
+        assert.equal(await page.locator(".file-viewer").count(), 0, `${label}: it takes the popup's place`);
+        await sheetsSettled(page);
+        const bar = await page.locator(".image-lightbox-bar").boundingBox();
+        assert.ok(bar && bar.x >= 0 && bar.x + bar.width <= width, `${label}: the bar fits the screen ${JSON.stringify(bar)}`);
+        assert.equal(await viewer.getByRole("button", { name: "Show beside the pane", exact: true }).isVisible(), !touch, `${label}: the file's actions where they fit`);
+        const canvas = page.locator(".image-lightbox-canvas");
+        const fitted = await canvas.getAttribute("style");
+        await viewer.getByRole("button", { name: "Zoom in", exact: true }).click();
+        assert.notEqual(await canvas.getAttribute("style"), fitted, `${label}: Zoom in zooms`);
+        if (process.env.UI_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.UI_EVIDENCE_DIR, `file-image-zoom-${width}.png`) });
+        if (touch) await viewer.getByRole("button", { name: "Close", exact: true }).tap();
+        else await page.keyboard.press("Escape");
+        await page.locator("#closed").waitFor();
+        assert.equal(await page.getByRole("dialog").count(), 0, `${label}: one close leaves nothing open`);
+        assert.deepEqual(errors, [], label);
+        console.log(`PASS ${label}: opens in place of the popup, zooms, closes at once`);
+      } finally { await context.close(); }
+    }
     const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "en-US" });
     try {
       const page = await phone.newPage();

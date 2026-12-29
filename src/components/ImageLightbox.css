@@ -163,3 +163,8 @@
     max-height: calc(100% - 2 * (var(--control-h) + 2 * var(--space-3) + env(titlebar-area-y, 0px) + env(titlebar-area-height, 0px)));
   }
 }
+
+/* A file's own actions (Pin, Show beside the pane) do not fit beside the zoom controls on a phone. */
+@media (max-width: 600px) {
+  .image-lightbox-bar .file-viewer-wide { display: none; }
+}

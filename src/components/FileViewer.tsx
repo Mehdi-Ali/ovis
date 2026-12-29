@@ -12,6 +12,7 @@ import { usePageFocusGuard } from "../lib/usePageFocusGuard.ts";
 import { joinFilePath } from "../lib/joinFilePath.ts";
 import { hasDraft, type LiveOutline, TextFileEditor } from "./TextFileEditor.tsx";
 import { TextFileView } from "./TextFileView.tsx";
+import { ImageLightbox } from "./ImageLightbox.tsx";
 import { MarkdownImageContext } from "./Markdown.tsx";
 import { MarkdownOutline, OUTLINE_COLUMN_MIN_PX, useWideEnough } from "./MarkdownOutline.tsx";
 
@@ -90,6 +91,8 @@ export interface FileViewerProps {
   onTogglePresentation?: () => void;
   /** this browser drives the PC (not a watching device, a Portal visitor or an open LAN window): with Settings → Edit text files on, a text file can be edited */
   editable?: boolean;
+  /** local patch: a picture opened as a popup shows in the chat pictures' viewer, with zoom, in place of the popup */
+  zoomImages?: boolean;
 }
 
 /**
@@ -146,7 +149,7 @@ function selectSource(element: HTMLElement): void {
   else selectContents(element);
 }
 
-export function FileViewer({ path: asked, paneId, onClose, onOpen, keyboardActive = true, page = false, docked = false, panelStart, onKind, onTogglePresentation, editable = false }: FileViewerProps) {
+export function FileViewer({ path: asked, paneId, onClose, onOpen, keyboardActive = true, page = false, docked = false, panelStart, onKind, onTogglePresentation, editable = false, zoomImages = false }: FileViewerProps) {
   const t = useT();
   const { settings } = useSettings();
   const [editing, setEditing] = useState(false);
@@ -181,7 +184,9 @@ export function FileViewer({ path: asked, paneId, onClose, onOpen, keyboardActiv
   // scrolls the text, where on the first button (Show beside the pane) it would press it
   const bodyRef = useRef<HTMLDivElement>(null);
   const mediaRef = useRef<HTMLMediaElement>(null);
-  const surface = useFocusTrap<HTMLElement>(!page && !docked, { initialFocus: bodyRef });
+  // the popup's trap lets go as the picture viewer takes over, so the focus goes back to the opener first
+  const zoomed = zoomImages && !page && !docked && info?.kind === "image" && info.size <= MAX_INLINE_IMAGE_BYTES;
+  const surface = useFocusTrap<HTMLElement>(!page && !docked && !zoomed, { initialFocus: bodyRef });
   const appWindow = useAppWindow();
   useOpeningPaneLane(surface, paneId === null ? null : paneStorageId(machineId, paneId));
   const [error, setError] = useState<FileFailure | null>(null);
@@ -633,6 +638,15 @@ export function FileViewer({ path: asked, paneId, onClose, onOpen, keyboardActiv
       </section>
     </aside>
   );
+
+  // a picture that could not be fetched keeps the popup, which says why
+  if (zoomed && image.error === null) return <ImageLightbox
+    images={[{ src: `${url}&revision=${encodeURIComponent(`${info.modified}:${info.size}`)}`, name: info.name, file: info.name }]} index={0} onClose={onClose} ownsBack={false}
+    actions={<>
+      <PinDocButton paneId={paneId} path={info.path} />
+      {onTogglePresentation && <button type="button" className="icon-button file-viewer-action file-viewer-wide" aria-label={t("Show beside the pane")} title={t("Show beside the pane")} onClick={onTogglePresentation}><PanelRight aria-hidden="true" /></button>}
+    </>}
+  />;
 
   return (
     <div className="modal-scrim file-viewer-scrim" onMouseDown={(event) => event.target === event.currentTarget && !editChanged && onClose()}>

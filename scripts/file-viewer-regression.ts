@@ -1568,11 +1568,12 @@ try {
   assert.equal(await output.getByRole("button", { name: "image/png" }).count(), 0, "a MIME type is not a file");
   if (process.env.UI_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.UI_EVIDENCE_DIR, "tool-output-links.png") });
   await output.getByRole("button", { name: shotPath, exact: true }).tap();
-  const shot = page.getByRole("dialog", { name: "t00000.png", exact: true });
-  await shot.locator("img.file-viewer-media").waitFor();
-  assert.equal(await shot.locator("img.file-viewer-media").evaluate((image: HTMLImageElement) => image.naturalWidth), 1);
+  const shot = page.getByRole("dialog", { name: "Image viewer", exact: true });
+  await shot.locator(".image-lightbox-canvas img").waitFor();
+  assert.equal(await page.locator(".file-viewer").count(), 0, "the picture viewer takes the popup's place");
+  assert.equal(await shot.locator(".image-lightbox-canvas img").evaluate((image: HTMLImageElement) => image.naturalWidth), 1);
   if (process.env.UI_EVIDENCE_DIR) await page.screenshot({ path: join(process.env.UI_EVIDENCE_DIR, "tool-output-image-open.png") });
-  await shot.getByRole("button", { name: "Close file", exact: true }).click();
+  await shot.getByRole("button", { name: "Close", exact: true }).click();
   await shot.waitFor({ state: "hidden" });
   console.log("PASS A file path in a tool's output opens the picture through touch");
   await page.locator(".work-row-detail .chat-tool-io pre").getByRole("button", { name: "shots/report.html", exact: true }).first().tap();
