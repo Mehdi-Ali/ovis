@@ -4800,7 +4800,10 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   `> if they're fine, or [[tell me what's wrong.]]`. The whole text goes instead when the agent may not
   have the reply any more (the chat shows a compaction after it), when the words cannot be found in the
   reply's text, and to every agent but Claude Code. A comment is decided as it is sent, so a compaction
-  after it was written counts; a quote is text in the draft from the start and stays as it was put there.
+  after it was written counts, and so does a `/compact`, `/clear` or `/rewind` sent from the message box
+  before the chat shows what it did; a quote is text in the draft from the start and stays as it was put
+  there. Not seen: a compaction the agent starts by itself while a message waits for it, and a rewind
+  made in the terminal, until the next prompt.
   The form and the list always show the whole selection.
 - Comment opens a small form at the same place (`360px` at most, `--radius-xl`): the quote, three lines
   at most behind a `2px` `--accent` rule, a field, Cancel and Save. Mod+Enter saves, Escape closes it

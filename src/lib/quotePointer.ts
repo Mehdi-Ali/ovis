@@ -1,5 +1,5 @@
-/** The words right before and right after a selection, as the reply draws them. */
-export interface WordsAround { before: string; after: string }
+/** The words right before and right after a selection in its own block; `wider`: with the blocks before and after that. */
+export interface WordsAround { before: string; after: string; wider?: { before: string; after: string } }
 
 const WHOLE_WORDS = 12;
 const END_WORDS = 4;
@@ -41,31 +41,41 @@ function end(words: readonly string[], take: (count: number) => string[], texts:
  * The words that stand for `quote` in a message to the agent that wrote it: the first and last words of
  * a long selection, and the words around it (the selection marked with `[[ ]]`) when it stands more
  * than once in `replies`, the `quoteKey` of each reply in the chat. Null: the quote goes as it is, being
- * short and the only one, or not found in the replies as it was drawn.
+ * short and the only one, not found in the replies as it was drawn, or long and like another in all but
+ * its middle.
  */
 export function quotePointer(quote: string, around: WordsAround, replies: readonly string[]): string | null {
   const key = quoteKey(quote);
   if (key === "" || standing(key, replies) === 0) return null;
   const words = wordsOf(quote);
   let short = words.join(" ");
-  let alone = once(quote, replies);
+  // what is sent of the quote next to the words before it, and next to the words after it
+  let first = quote, final = quote;
   if (words.length > WHOLE_WORDS) {
     const head = end(words, (count) => words.slice(0, count), replies);
     const tail = end(words, (count) => words.slice(-count), [key]);
     if (!tail.alone) return null;
     short = `${head.text} … ${tail.text}`;
-    // a paragraph that stands once can still open like another one all the way to its middle
-    alone = head.alone;
-    if (alone) return short.length < quote.length ? short : null;
+    if (head.alone) return short.length < quote.length ? short : null;
+    first = head.text;
+    final = tail.text;
+  } else if (once(quote, replies)) return null;
+  const long = words.length > WHOLE_WORDS;
+  const places = [around, ...(around.wider === undefined ? [] : [around.wider])].map(({ before, after }) => {
+    const earlier = wordsOf(before), later = wordsOf(after);
+    return {
+      lead: (count: number) => earlier.slice(-count).join(" ") + (/\s$/.test(before) ? " " : ""),
+      rest: (count: number) => (/^\s/.test(after) ? " " : "") + later.slice(0, count).join(" "),
+      size: Math.max(earlier.length, later.length),
+    };
+  });
+  for (const { lead, rest, size } of places) {
+    for (let count = END_WORDS; count <= MOST_AROUND; count++) {
+      const before = lead(count), after = rest(count);
+      if (long ? once(before + first, replies) || once(final + after, replies) : once(before + quote + after, replies)) return `${before}[[${short}]]${after}`.trim();
+      if (count >= size) break;
+    }
   }
-  if (alone) return null;
-  const before = wordsOf(around.before), after = wordsOf(around.after);
-  const open = /\s$/.test(around.before) ? " " : "", close = /^\s/.test(around.after) ? " " : "";
-  let marked = short;
-  for (let count = END_WORDS; count <= MOST_AROUND; count++) {
-    const lead = before.slice(-count).join(" ") + open, rest = close + after.slice(0, count).join(" ");
-    marked = `${lead}[[${short}]]${rest}`.trim();
-    if (standing(quoteKey(`${lead}${quote}${rest}`), replies) <= 1) break;
-  }
-  return marked;
+  const place = places.find(({ size }) => size > 0);
+  return long || place === undefined ? null : `${place.lead(END_WORDS)}[[${short}]]${place.rest(END_WORDS)}`.trim();
 }

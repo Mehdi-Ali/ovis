@@ -24,7 +24,8 @@ const PANE = panes.api;
 const WAIT = { timeout: 10_000 } as const;
 const PHONE = "**Start now on the phone:** install build 79 from [TestFlight](https://example.com/tf), then open Home, Practice. The monster is in the far right corner. Reply \"rush\" if it's fun, or tell me what's wrong.";
 const LONG = "Start now on the phone: install build 79 from TestFlight, then open Home, Practice. The monster is in the far right corner. Reply \"rush\" if it's fun, or tell me what's wrong.";
-const MAPS = "## Maps\n\n1. Make a lobby and pick the map.\n2. Reply \"maps\" if they're fine, or tell me what's wrong.";
+const MAPS = "## Maps\n\n1. Make a lobby and pick the map.\n2. Reply \"maps\" if they're fine, or tell me what's wrong.\n\n| Check | Done | Phone |\n|---|---|---|\n| build | yes | ok |\n| lint | yes | ok |\n| push | no | - |";
+const CELL = "[[yes]]";
 const TWICE = "tell me what's wrong.";
 const POINTER = "Start now on the … tell me what's wrong.";
 const MARKED = "if they're fine, or [[tell me what's wrong.]]";
@@ -156,6 +157,28 @@ try {
           assert.deepEqual(await page.locator(".reply-comment-quote").allTextContents(), [LONG, TWICE], `${shape.name}: the list shows the whole quotes`);
           await page.keyboard.press("Escape");
           assert.equal(await sent(page), `> ${POINTER}\nTonight.\n\n> ${MARKED}\nWith a picture?`, `${shape.name}: Comment`);
+          await page.locator(".reply-comments").waitFor({ state: "detached", ...WAIT });
+
+          await page.evaluate(() => {
+            const cell = [...document.querySelectorAll(".chat-turn-agent td")].filter((td) => td.textContent === "yes").at(-1)!;
+            const range = document.createRange();
+            range.selectNodeContents(cell.firstChild instanceof Element ? cell.firstChild : cell);
+            getSelection()?.removeAllRanges();
+            getSelection()?.addRange(range);
+          });
+          await page.locator(".selection-quote").click();
+          await frames(page);
+          assert.equal(await box(page).inputValue(), `> lint ${CELL} ok\n\n`, `${shape.name}: the cells around a table's cell stand apart`);
+          await box(page).fill("");
+
+          await comment(page, LONG, "Tonight.");
+          await box(page).fill("/compact");
+          await box(page).press("Escape");
+          const commands = await lab(page, (state) => state.submits.length);
+          await page.getByRole("button", { name: "Send message", exact: true }).click();
+          await page.waitForFunction((count) => (window as unknown as { pointerLab: Lab }).pointerLab.submits.length > count, commands, WAIT);
+          await page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>(".composer textarea")?.value === "", undefined, WAIT);
+          assert.equal(await sent(page), `> ${LONG}\nTonight.`, `${shape.name}: a comment sent while /compact runs goes with the whole quote`);
           await page.locator(".reply-comments").waitFor({ state: "detached", ...WAIT });
 
           await comment(page, LONG, "Tonight.");

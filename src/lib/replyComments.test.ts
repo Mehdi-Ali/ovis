@@ -75,12 +75,12 @@ describe("reply comments", () => {
   it("sends the pointer while the agent still has the reply, and the whole quote otherwise", () => {
     const { map, storage } = memoryStorage();
     const store = new ReplyCommentStore(() => storage, () => "p1");
+    const pointer = { text: "one two … nine ten", history: "h1", reply: "t1" };
     const quote = "one two three four and a lot of other words before nine ten";
-    store.add("k", quote, "Why?", undefined, { text: "one two … nine ten", context: "h1 -" });
+    store.add("k", quote, "Why?", undefined, pointer);
     const list = store.read("k");
-    expect(messageWithComments(list, "", "h1 -")).toBe("> one two … nine ten\nWhy?");
-    expect(messageWithComments(list, "", "h1 2026-12-31T10:00:00Z")).toBe(`> ${quote}\nWhy?`);
-    expect(messageWithComments(list, "", null)).toBe(`> ${quote}\nWhy?`);
+    expect(messageWithComments(list, "", (at) => at.reply === "t1")).toBe("> one two … nine ten\nWhy?");
+    expect(messageWithComments(list, "", () => false)).toBe(`> ${quote}\nWhy?`);
     expect(messageWithComments(list, "")).toBe(`> ${quote}\nWhy?`);
     expect(storedCommentsText(map.get("k") ?? null)).toBe(`> ${quote}\nWhy?`);
   });

@@ -49,6 +49,25 @@ describe("a quote as a pointer into the reply", () => {
       .toBe("Second try. [[The build is ready … on the phone now.]]");
   });
 
+  it("sends the whole of a long selection when what is left of it would stand for another one too", () => {
+    const one = (word: string) => `Install the new build on the phone, open Home, go to Practice, pick a map and check the ${word} lights, then reply good or tell me what is wrong with it.`;
+    const twice = ["MARKET", "PALACE"].map((word) => quoteKey(`Here is what to do now: ${one(word)} Thanks.`));
+    expect(quotePointer(one("MARKET"), { before: "Here is what to do now: ", after: " Thanks." }, twice)).toBeNull();
+  });
+
+  it("goes past the selection's own paragraph only when that does not tell the places apart", () => {
+    const texts = ["Phone: Reply yes. Maps", "Desk: Reply yes. Bots", "Say yes now. Maps"].map(quoteKey);
+    const near = { before: "Reply ", after: "." };
+    expect(quotePointer("yes", { before: "Say ", after: " now.", wider: { before: "Say ", after: " now. Maps" } }, texts)).toBe("Say [[yes]] now.");
+    expect(quotePointer("yes", { ...near, wider: { before: "Desk: Reply ", after: ". Bots" } }, texts)).toBe("Desk: Reply [[yes]]. Bots");
+    expect(quotePointer("yes", near, texts)).toBe("Reply [[yes]].");
+  });
+
+  it("keeps the four words around it when no number of them tells the places apart", () => {
+    const same = quoteKey("a b c d e f yes g h i j k l");
+    expect(quotePointer("yes", { before: "a b c d e f ", after: " g h i j k l" }, [same, same])).toBe("c d e f [[yes]] g h i j");
+  });
+
   it("gives no pointer for words it cannot find in the replies, or when nothing gets shorter", () => {
     expect(quotePointer("These words were drawn by the page and are not in any reply that the chat has read so far", NONE, chat)).toBeNull();
     const letters = "a b c d e f g h i j k l m";

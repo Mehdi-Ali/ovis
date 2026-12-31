@@ -5,7 +5,8 @@ import { quoteFits, quoteIntoComposer } from "../lib/chatQuote.ts";
 import { composerDraftKey, composerDrafts } from "../lib/composerDraft.ts";
 import { chatSelectionClipboardPayload } from "../lib/markdownClipboard.ts";
 import type { WordsAround } from "../lib/quotePointer.ts";
-import { replyComments, type QuotePointer, type ReplyComment } from "../lib/replyComments.ts";
+import { replyComments, type ReplyComment } from "../lib/replyComments.ts";
+import { replyContexts, type QuotePointer } from "../lib/replyContext.ts";
 import { usePhoneSheetBack } from "../lib/sheetHistory.ts";
 import "./ReplyComments.css";
 
@@ -53,17 +54,33 @@ function selectable(element: Element | null): boolean {
 
 const BLOCKS = "p, li, tr, pre, blockquote, dt, dd, h1, h2, h3, h4, h5, h6";
 
-/** The words around `range` in its reply: its own block's, and the block's before and after that. */
+/** The words of `range` with a space where a block, a table cell or a line starts: the page draws those apart, not as one word. */
+function drawnWords(range: Range): string {
+  const words = range.cloneContents();
+  for (const hidden of words.querySelectorAll(".markdown-code-header, .sr-only, [aria-hidden=true]")) hidden.remove();
+  for (const edge of words.querySelectorAll(`${BLOCKS}, td, th, br`)) edge.before(" ");
+  return words.textContent ?? "";
+}
+
+/** The words around `range` in its reply: its own block's, and with the block's before and after that. */
 function wordsAround(range: Range, turn: Element): WordsAround {
   const element = (node: Node): Element | null => node instanceof Element ? node : node.parentElement;
   const start = element(range.startContainer)?.closest(BLOCKS) ?? null, last = element(range.endContainer)?.closest(BLOCKS) ?? null;
-  const blocks = [...turn.querySelectorAll(BLOCKS)];
+  // the answer's own blocks, not those of an open work block above it
+  const blocks = [...turn.querySelectorAll(BLOCKS)].filter((block) => block.closest(".markdown")?.parentElement === turn);
   const lead = document.createRange(), rest = document.createRange();
   if (start !== null && turn.contains(start)) { lead.setStart(start, 0); lead.setEnd(range.startContainer, range.startOffset); }
   if (last !== null && turn.contains(last)) { rest.setStart(range.endContainer, range.endOffset); rest.setEnd(last, last.childNodes.length); }
   const earlier = start === null ? undefined : blocks.filter((block) => (block.compareDocumentPosition(start) & (Node.DOCUMENT_POSITION_FOLLOWING | Node.DOCUMENT_POSITION_CONTAINED_BY)) === Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
   const later = last === null ? undefined : blocks.find((block) => (block.compareDocumentPosition(last) & (Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_CONTAINS)) === Node.DOCUMENT_POSITION_PRECEDING);
-  return { before: `${earlier?.textContent ?? ""} ${lead.toString()}`, after: `${rest.toString()} ${later?.textContent ?? ""}` };
+  const whole = (block: Element | undefined): string => {
+    if (block === undefined) return "";
+    const all = document.createRange();
+    all.selectNodeContents(block);
+    return drawnWords(all);
+  };
+  const before = drawnWords(lead), after = drawnWords(rest);
+  return { before, after, wider: { before: `${whole(earlier)} ${before}`, after: `${after} ${whole(later)}` } };
 }
 
 interface ReplySelection { quote: string; row: string | null; around: WordsAround }
@@ -100,7 +117,8 @@ const DOCK_BELOW = 560;
 /** `pointer`: what stands for the quote in the message, while the agent still has the reply. */
 interface Placed { quote: string; pointer: QuotePointer | undefined; left: number; top: number }
 
-const inMessage = (placed: Placed): string => placed.pointer?.text ?? placed.quote;
+/** Asked again on the press: the chat may have been compacted while the offer stood there. */
+const inMessage = (placed: Placed, paneKey: string): string => placed.pointer !== undefined && replyContexts.holds(paneKey, placed.pointer) ? placed.pointer.text : placed.quote;
 
 const replyCommentDrafts = new Map<string, string>();
 
@@ -217,15 +235,15 @@ export function ReplyCommentAction({ scroller, pointTo, storageKey, paneKey }: {
   };
   const quote = (placed: Placed) => {
     pressing.current = false;
-    if (paneKey === null || !quoteFits(composerDrafts.read(composerDraftKey(paneKey)).text, inMessage(placed))) return;
+    if (paneKey === null || !quoteFits(composerDrafts.read(composerDraftKey(paneKey)).text, inMessage(placed, paneKey))) return;
     setOffer(null);
     // cleared before the composer takes the keyboard: clearing after would take its caret too
     getSelection()?.removeAllRanges();
-    quoteIntoComposer(paneKey, inMessage(placed));
+    quoteIntoComposer(paneKey, inMessage(placed, paneKey));
   };
   const draft = useSyncExternalStore(composerDrafts.subscribe, () => paneKey === null ? "" : composerDrafts.read(composerDraftKey(paneKey)).text);
   // a secret prompt stands in the composer's place (paneKey null): Comment alone, which waits for the next message
-  const fits = offer !== null && paneKey !== null && quoteFits(draft, inMessage(offer));
+  const fits = offer !== null && paneKey !== null && quoteFits(draft, inMessage(offer, paneKey));
   const updateComment = (value: string) => {
     setComment(value);
     if (form !== null) writeReplyCommentDraft(storageKey, form.quote, value);
