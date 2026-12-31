@@ -6,8 +6,11 @@ export interface ReplyComment {
   quote: string;
   comment: string;
   source?: "diff";
+  /** what stands for the quote while the agent's conversation is still `context` (replyContext.ts) */
+  pointer?: QuotePointer;
   heldFor?: SendHold;
 }
+export interface QuotePointer { text: string; context: string }
 export interface SendHold { draft: string; at: number }
 
 type CommentStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -16,6 +19,12 @@ export { REPLY_COMMENTS_PREFIX };
 export const replyCommentsKey = (paneStorageId: string): string => REPLY_COMMENTS_PREFIX + paneStorageId;
 const NONE: readonly ReplyComment[] = [];
 
+function pointerOf(value: unknown): QuotePointer | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { text, context } = value as { text?: unknown; context?: unknown };
+  return typeof text === "string" && text.trim() !== "" && typeof context === "string" ? { text, context } : null;
+}
+
 function parse(raw: string | null): readonly ReplyComment[] {
   if (raw === null) return NONE;
   try {
@@ -23,7 +32,12 @@ function parse(raw: string | null): readonly ReplyComment[] {
     if (!Array.isArray(value)) return NONE;
     const list = value.filter((item): item is ReplyComment => typeof item === "object" && item !== null
       && typeof item.id === "string" && typeof item.quote === "string" && typeof item.comment === "string"
-      && item.quote.trim() !== "" && item.comment.trim() !== "" && (item.source === undefined || item.source === "diff"));
+      && item.quote.trim() !== "" && item.comment.trim() !== "" && (item.source === undefined || item.source === "diff"))
+      .map((item) => {
+        if (item.pointer === undefined || pointerOf(item.pointer) !== null) return item;
+        const { pointer: _, ...rest } = item;
+        return rest;
+      });
     return list.length > 0 ? list : NONE;
   } catch {
     return NONE;
@@ -62,9 +76,9 @@ export class ReplyCommentStore {
     this.notify();
     return true;
   }
-  add(key: string, quote: string, comment: string, source?: "diff"): boolean {
+  add(key: string, quote: string, comment: string, source?: "diff", pointer?: QuotePointer): boolean {
     if (quote.trim() === "" || comment.trim() === "") return false;
-    return this.write(key, [...this.read(key), { id: this.newId(), quote, comment: comment.trim(), ...(source === undefined ? {} : { source }) }]);
+    return this.write(key, [...this.read(key), { id: this.newId(), quote, comment: comment.trim(), ...(source === undefined ? {} : { source }), ...(pointer === undefined ? {} : { pointer }) }]);
   }
   remove(key: string, id: string): void {
     const list = this.read(key);
@@ -161,8 +175,13 @@ export function holdsQuoteLine(text: string): boolean {
   return /^>/m.test(text);
 }
 
-export function messageWithComments(comments: readonly ReplyComment[], text: string): string {
-  const parts = comments.map((item) => `${quoteBlock(item.quote)}\n${item.comment.trim()}`);
+/**
+ * The comments and then `text`. A quote goes as its pointer only while `context`, what the agent has of
+ * its conversation now, is what it was when the comment was written: after a compaction, in another
+ * conversation or where that is not known, the agent gets the whole quote.
+ */
+export function messageWithComments(comments: readonly ReplyComment[], text: string, context: string | null = null): string {
+  const parts = comments.map((item) => `${quoteBlock(item.pointer !== undefined && item.pointer.context === context ? item.pointer.text : item.quote)}\n${item.comment.trim()}`);
   if (text.trim() !== "") parts.push(text);
   return parts.join("\n\n");
 }

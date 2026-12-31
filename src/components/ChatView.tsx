@@ -114,6 +114,8 @@ import { currentLocale, useT } from "../lib/i18n.ts";
 import { offersRetry, userFailure, type UserFailure } from "../lib/userError.ts";
 import { useAnnouncedText } from "../lib/useAnnouncedText.ts";
 import { replyCommentsKey } from "../lib/replyComments.ts";
+import { repliesStillRead, replyContext, replyContexts } from "../lib/replyContext.ts";
+import { quotePointer, type WordsAround } from "../lib/quotePointer.ts";
 import { ReplyCommentAction } from "./ReplyComments.tsx";
 import { ConversationSearch, type RevealResult } from "./ConversationSearch.tsx";
 import { useResourceUrl } from "../lib/useResourceUrl.ts";
@@ -2293,6 +2295,18 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
       return { ...row, beforeUser: row.turn?.role === "assistant" && next !== undefined && (next.turn === null || next.turn.role === "user") };
     });
   }, [withOutcomes, shownTurns, rowSlots]);
+  const agentContext = useMemo(() => known ? replyContext(state.conversationSource, historyId, turns) : null, [known, state.conversationSource, historyId, turns]);
+  useLayoutEffect(() => {
+    const pane = paneStorageId(machineId, paneId);
+    replyContexts.set(pane, agentContext);
+    return () => replyContexts.set(pane, null);
+  }, [machineId, paneId, agentContext]);
+  const pointTo = useCallback((rowKey: string, quote: string, around: WordsAround) => {
+    const reply = timelineRows.find((row) => row.key === rowKey)?.turn;
+    const replies = agentContext === null || !reply ? null : repliesStillRead(turns, reply);
+    const text = replies === null ? null : quotePointer(quote, around, replies);
+    return text === null || agentContext === null ? undefined : { text, context: agentContext };
+  }, [timelineRows, turns, agentContext]);
   const placeRow = (list: LegendListRef, node: HTMLDivElement, index: number, offset: number): void => {
     stopRestore.current?.();
     const key = timelineRows[index]!.key;
@@ -2575,7 +2589,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
     {jump}
     {state.source === "conversation" && loaded && !ended && <ReadAloudControls read={readAloud} />}
     {/* only a pane this device may send to takes quotes and comments: they go with its next message */}
-    {state.source === "conversation" && interactive && !ended && <ReplyCommentAction scroller={scroller} storageKey={replyCommentsKey(paneStorageId(machineId, paneId))} paneKey={quotable ? paneStorageId(machineId, paneId) : null} />}
+    {state.source === "conversation" && interactive && !ended && <ReplyCommentAction scroller={scroller} pointTo={pointTo} storageKey={replyCommentsKey(paneStorageId(machineId, paneId))} paneKey={quotable ? paneStorageId(machineId, paneId) : null} />}
     </div>
     </div>
   {/* The prompt card is not part of the transcript: it is drawn on the composer's column, over the

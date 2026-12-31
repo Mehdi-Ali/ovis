@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { commentsWait, messageWithComments, quoteBlock, ReplyCommentStore } from "./replyComments.ts";
+import { commentsWait, messageWithComments, quoteBlock, ReplyCommentStore, storedCommentsText } from "./replyComments.ts";
 
 function memoryStorage() {
   const map = new Map<string, string>();
@@ -70,5 +70,25 @@ describe("reply comments", () => {
     expect(store.read("k")).toEqual([{ id: "d1", quote: "Diff note on a.ts", comment: "rename it", source: "diff" }]);
     map.set("k", JSON.stringify([{ id: "x", quote: "q", comment: "c", source: "diff" }, { id: "y", quote: "q", comment: "c", source: "shell" }]));
     expect(store.read("k").map((item) => item.id)).toEqual(["x"]);
+  });
+
+  it("sends the pointer while the agent still has the reply, and the whole quote otherwise", () => {
+    const { map, storage } = memoryStorage();
+    const store = new ReplyCommentStore(() => storage, () => "p1");
+    const quote = "one two three four and a lot of other words before nine ten";
+    store.add("k", quote, "Why?", undefined, { text: "one two … nine ten", context: "h1 -" });
+    const list = store.read("k");
+    expect(messageWithComments(list, "", "h1 -")).toBe("> one two … nine ten\nWhy?");
+    expect(messageWithComments(list, "", "h1 2026-12-31T10:00:00Z")).toBe(`> ${quote}\nWhy?`);
+    expect(messageWithComments(list, "", null)).toBe(`> ${quote}\nWhy?`);
+    expect(messageWithComments(list, "")).toBe(`> ${quote}\nWhy?`);
+    expect(storedCommentsText(map.get("k") ?? null)).toBe(`> ${quote}\nWhy?`);
+  });
+
+  it("keeps a comment whose stored pointer is not one, without the pointer", () => {
+    const { map, storage } = memoryStorage();
+    const store = new ReplyCommentStore(() => storage);
+    map.set("k", JSON.stringify([{ id: "x", quote: "q", comment: "c", pointer: { text: 1 } }]));
+    expect(store.read("k")).toEqual([{ id: "x", quote: "q", comment: "c" }]);
   });
 });

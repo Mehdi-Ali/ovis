@@ -45,6 +45,7 @@
   "scripts/file-text-size-demo-regression.ts": 49,
   "scripts/deep-link-demo-regression.ts": 49,
   "scripts/sidebar-split-demo-regression.ts": 49,
+  "scripts/quote-pointer-demo-regression.ts": 48,
   "scripts/chat-tool-paths-demo-regression.ts": 47,
   "scripts/relay-media-browser-qa.ts": 46,
   "scripts/usage-account-management-regression.ts": 45,

@@ -4,7 +4,8 @@ import { useT } from "../lib/i18n.ts";
 import { quoteFits, quoteIntoComposer } from "../lib/chatQuote.ts";
 import { composerDraftKey, composerDrafts } from "../lib/composerDraft.ts";
 import { chatSelectionClipboardPayload } from "../lib/markdownClipboard.ts";
-import { replyComments, type ReplyComment } from "../lib/replyComments.ts";
+import type { WordsAround } from "../lib/quotePointer.ts";
+import { replyComments, type QuotePointer, type ReplyComment } from "../lib/replyComments.ts";
 import { usePhoneSheetBack } from "../lib/sheetHistory.ts";
 import "./ReplyComments.css";
 
@@ -50,7 +51,24 @@ function selectable(element: Element | null): boolean {
   return true;
 }
 
-export function replySelectionText(selection: Selection | null, root: Element): string | null {
+const BLOCKS = "p, li, tr, pre, blockquote, dt, dd, h1, h2, h3, h4, h5, h6";
+
+/** The words around `range` in its reply: its own block's, and the block's before and after that. */
+function wordsAround(range: Range, turn: Element): WordsAround {
+  const element = (node: Node): Element | null => node instanceof Element ? node : node.parentElement;
+  const start = element(range.startContainer)?.closest(BLOCKS) ?? null, last = element(range.endContainer)?.closest(BLOCKS) ?? null;
+  const blocks = [...turn.querySelectorAll(BLOCKS)];
+  const lead = document.createRange(), rest = document.createRange();
+  if (start !== null && turn.contains(start)) { lead.setStart(start, 0); lead.setEnd(range.startContainer, range.startOffset); }
+  if (last !== null && turn.contains(last)) { rest.setStart(range.endContainer, range.endOffset); rest.setEnd(last, last.childNodes.length); }
+  const earlier = start === null ? undefined : blocks.filter((block) => (block.compareDocumentPosition(start) & (Node.DOCUMENT_POSITION_FOLLOWING | Node.DOCUMENT_POSITION_CONTAINED_BY)) === Node.DOCUMENT_POSITION_FOLLOWING).at(-1);
+  const later = last === null ? undefined : blocks.find((block) => (block.compareDocumentPosition(last) & (Node.DOCUMENT_POSITION_PRECEDING | Node.DOCUMENT_POSITION_CONTAINS)) === Node.DOCUMENT_POSITION_PRECEDING);
+  return { before: `${earlier?.textContent ?? ""} ${lead.toString()}`, after: `${rest.toString()} ${later?.textContent ?? ""}` };
+}
+
+interface ReplySelection { quote: string; row: string | null; around: WordsAround }
+
+export function replySelection(selection: Selection | null, root: Element): ReplySelection | null {
   if (selection === null || selection.isCollapsed || selection.rangeCount !== 1) return null;
   const selected = selection.getRangeAt(0);
   const element = (node: Node): Element | null => node instanceof Element ? node : node.parentElement;
@@ -68,7 +86,7 @@ export function replySelectionText(selection: Selection | null, root: Element): 
     if (!text.endsWith(piece.trim())) break;
     text = text.slice(0, text.length - piece.trim().length);
   }
-  return text.trim() === "" ? null : text;
+  return text.trim() === "" ? null : { quote: text, row: turn.closest("[data-chat-row]")?.getAttribute("data-chat-row") ?? null, around: wordsAround(range, turn) };
 }
 
 const EDGE = 8;
@@ -79,7 +97,10 @@ const OFFER_H = 36;
 const FORM_W = 360;
 const DOCK_BELOW = 560;
 
-interface Placed { quote: string; left: number; top: number }
+/** `pointer`: what stands for the quote in the message, while the agent still has the reply. */
+interface Placed { quote: string; pointer: QuotePointer | undefined; left: number; top: number }
+
+const inMessage = (placed: Placed): string => placed.pointer?.text ?? placed.quote;
 
 const replyCommentDrafts = new Map<string, string>();
 
@@ -109,7 +130,7 @@ function writeReplyCommentDraft(storageKey: string, quote: string, text: string)
   try { window.sessionStorage?.setItem(`ovis:reply-comment-draft:${key}`, text); } catch {}
 }
 
-export function ReplyCommentAction({ scroller, storageKey, paneKey }: { scroller: RefObject<HTMLDivElement | null>; storageKey: string; paneKey: string | null }) {
+export function ReplyCommentAction({ scroller, pointTo, storageKey, paneKey }: { scroller: RefObject<HTMLDivElement | null>; pointTo: (row: string, quote: string, around: WordsAround) => QuotePointer | undefined; storageKey: string; paneKey: string | null }) {
   const t = useT();
   const layer = useRef<HTMLDivElement>(null);
   const [offer, setOffer] = useState<Placed | null>(null);
@@ -121,14 +142,17 @@ export function ReplyCommentAction({ scroller, storageKey, paneKey }: { scroller
   const pressing = useRef(false);
   const quoteNote = useId();
   const formOpen = useRef(false);
+  // new with every read of the chat: held here, so the selection is not placed again for it
+  const pointing = useRef(pointTo);
+  pointing.current = pointTo;
   formOpen.current = form !== null;
 
   const place = useCallback(() => {
     if (formOpen.current) return;
     const root = scroller.current, host = layer.current;
     const selection = getSelection();
-    const quote = root === null || host === null ? null : replySelectionText(selection, root);
-    if (quote === null || selection === null || host === null || dragging.current) {
+    const taken = root === null || host === null ? null : replySelection(selection, root);
+    if (taken === null || selection === null || host === null || dragging.current) {
       if (!pressing.current) setOffer(null);
       return;
     }
@@ -146,7 +170,8 @@ export function ReplyCommentAction({ scroller, storageKey, paneKey }: { scroller
     if (top + height > bottom - EDGE) top = first.top - height - (touch ? HANDLE_ROOM : EDGE);
     const x = mouse !== null ? mouse.x : last.right;
     const left = Math.min(Math.max(x - box.left - OFFER_W / 2, EDGE), Math.max(box.width - OFFER_W - EDGE, EDGE));
-    setOffer({ quote, left, top: Math.min(Math.max(top - box.top, EDGE), Math.max(bottom - box.top - height - EDGE, EDGE)) });
+    const { quote, row, around } = taken;
+    setOffer({ quote, pointer: row === null ? undefined : pointing.current(row, quote, around), left, top: Math.min(Math.max(top - box.top, EDGE), Math.max(bottom - box.top - height - EDGE, EDGE)) });
   }, [scroller]);
   const offerShown = offer !== null;
   useLayoutEffect(() => { if (offerShown) place(); }, [offerShown, place]);
@@ -192,15 +217,15 @@ export function ReplyCommentAction({ scroller, storageKey, paneKey }: { scroller
   };
   const quote = (placed: Placed) => {
     pressing.current = false;
-    if (paneKey === null || !quoteFits(composerDrafts.read(composerDraftKey(paneKey)).text, placed.quote)) return;
+    if (paneKey === null || !quoteFits(composerDrafts.read(composerDraftKey(paneKey)).text, inMessage(placed))) return;
     setOffer(null);
     // cleared before the composer takes the keyboard: clearing after would take its caret too
     getSelection()?.removeAllRanges();
-    quoteIntoComposer(paneKey, placed.quote);
+    quoteIntoComposer(paneKey, inMessage(placed));
   };
   const draft = useSyncExternalStore(composerDrafts.subscribe, () => paneKey === null ? "" : composerDrafts.read(composerDraftKey(paneKey)).text);
   // a secret prompt stands in the composer's place (paneKey null): Comment alone, which waits for the next message
-  const fits = offer !== null && paneKey !== null && quoteFits(draft, offer.quote);
+  const fits = offer !== null && paneKey !== null && quoteFits(draft, inMessage(offer));
   const updateComment = (value: string) => {
     setComment(value);
     if (form !== null) writeReplyCommentDraft(storageKey, form.quote, value);
@@ -217,7 +242,7 @@ export function ReplyCommentAction({ scroller, storageKey, paneKey }: { scroller
   };
   const save = () => {
     if (form === null || comment.trim() === "") return;
-    if (!replyComments.add(storageKey, form.quote, comment)) return;
+    if (!replyComments.add(storageKey, form.quote, comment, undefined, form.pointer)) return;
     writeReplyCommentDraft(storageKey, form.quote, "");
     getSelection()?.removeAllRanges();
     formOpen.current = false;
