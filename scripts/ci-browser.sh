@@ -191,6 +191,7 @@ run_script scripts/restored-draft-demo-regression.ts
 run_script scripts/chat-local-send-follow-demo-regression.ts
 run_script scripts/reply-comments-demo-regression.ts
 run_script scripts/chat-select-quote-demo-regression.ts
+run_script scripts/quote-pointer-demo-regression.ts
 run_script scripts/chat-quote-selection-end-regression.ts
 run_script scripts/chat-selection-turn-end-demo-regression.ts
 run_script scripts/diff-line-notes-demo-regression.ts

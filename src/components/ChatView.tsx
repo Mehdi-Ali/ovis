@@ -114,6 +114,8 @@ import { currentLocale, useT } from "../lib/i18n.ts";
 import { offersRetry, userFailure, type UserFailure } from "../lib/userError.ts";
 import { useAnnouncedText } from "../lib/useAnnouncedText.ts";
 import { replyCommentsKey } from "../lib/replyComments.ts";
+import { chatContext, repliesStillRead, replyContexts } from "../lib/replyContext.ts";
+import { quotePointer, type WordsAround } from "../lib/quotePointer.ts";
 import { ReplyCommentAction } from "./ReplyComments.tsx";
 import { ConversationSearch, type RevealResult } from "./ConversationSearch.tsx";
 import { useResourceUrl } from "../lib/useResourceUrl.ts";
@@ -1473,6 +1475,8 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
   const olderGeneration = useRef(0);
   const history = useRef<string | undefined>(undefined);
   const [historyId, setHistoryId] = useState<string | undefined>(undefined);
+  // false from the moment the chat stops reading (hidden, cut off) to its next answer: what it shows may be old
+  const [readSinceShown, setReadSinceShown] = useState(false);
   const shownPane = useRef(paneId);
   const prependAnchor = useRef<{ key: string; offset: number } | null>(null);
   const restoring = useRef<ChatPosition | null>(null);
@@ -1685,7 +1689,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
           history.current = conversation.history_id; setHistoryId(conversation.history_id);
           if (!continued) { pagingAway.current = false; stickToBottom.current = true; setNewMessages(false); setAway(false); }
         }
-        if (conversation === lastAnswer.current) { setStale(false); setError(null); setErrorStatus(null); setFailures(0); setReadPresentation(proved ? readKey : undefined); return; }
+        if (conversation === lastAnswer.current) { setStale(false); setError(null); setErrorStatus(null); setFailures(0); setReadPresentation(proved ? readKey : undefined); setReadSinceShown(true); return; }
         const previous = lastAnswer.current;
         const held = heldFrom.current ?? (previous?.source !== "scrollback" && previous?.history_id === conversation.history_id ? previous?.cursor : undefined);
         let moved: ConversationTurn[] = [];
@@ -1720,6 +1724,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
         }
         showAnswer(conversation, next, moved);
         setReadPresentation(proved ? readKey : undefined);
+        setReadSinceShown(true);
       } catch (cause) {
         if (cancelled || generation !== olderGeneration.current || (cause instanceof DOMException && cause.name === "AbortError")) return;
         newestFailed.current = true;
@@ -1734,6 +1739,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
     onConversationWatch?.(paneId, true);
     return () => {
       cancelled = true;
+      setReadSinceShown(false);
       // Older pages queued behind this reader must not start for a hidden/replaced screen.
       olderGeneration.current += 1;
       loadingOlder.current = false; setOlderState("idle");
@@ -1770,6 +1776,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
   useEffect(() => {
     const before = seenConnected.current;
     seenConnected.current = connected;
+    if (!connected) setReadSinceShown(false);
     const reconnect = wasConnected.current;
     if (connected) wasConnected.current = true;
     if (!connected || before || !visible) return;
@@ -2293,6 +2300,18 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
       return { ...row, beforeUser: row.turn?.role === "assistant" && next !== undefined && (next.turn === null || next.turn.role === "user") };
     });
   }, [withOutcomes, shownTurns, rowSlots]);
+  const agentContext = useMemo(() => known && connected && readSinceShown ? chatContext(state.conversationSource, historyId, turns) : null, [known, connected, readSinceShown, state.conversationSource, historyId, turns]);
+  useLayoutEffect(() => {
+    const pane = paneStorageId(machineId, paneId);
+    replyContexts.set(pane, agentContext);
+    return () => replyContexts.set(pane, null);
+  }, [machineId, paneId, agentContext]);
+  const pointTo = useCallback((rowKey: string, quote: string, around: WordsAround) => {
+    const reply = timelineRows.find((row) => row.key === rowKey)?.turn;
+    const replies = agentContext === null || !reply ? null : repliesStillRead(turns, reply);
+    const text = replies === null ? null : quotePointer(quote, around, replies);
+    return text === null || agentContext === null || !reply || reply.ts === null ? undefined : { text, history: agentContext.history, reply: reply.ts };
+  }, [timelineRows, turns, agentContext]);
   const placeRow = (list: LegendListRef, node: HTMLDivElement, index: number, offset: number): void => {
     stopRestore.current?.();
     const key = timelineRows[index]!.key;
@@ -2575,7 +2594,7 @@ export const ChatView = memo(function ChatView({ paneId, presentationKey, finish
     {jump}
     {state.source === "conversation" && loaded && !ended && <ReadAloudControls read={readAloud} />}
     {/* only a pane this device may send to takes quotes and comments: they go with its next message */}
-    {state.source === "conversation" && interactive && !ended && <ReplyCommentAction scroller={scroller} storageKey={replyCommentsKey(paneStorageId(machineId, paneId))} paneKey={quotable ? paneStorageId(machineId, paneId) : null} />}
+    {state.source === "conversation" && interactive && !ended && <ReplyCommentAction scroller={scroller} pointTo={pointTo} storageKey={replyCommentsKey(paneStorageId(machineId, paneId))} paneKey={quotable ? paneStorageId(machineId, paneId) : null} />}
     </div>
     </div>
   {/* The prompt card is not part of the transcript: it is drawn on the composer's column, over the

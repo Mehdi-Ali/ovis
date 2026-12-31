@@ -26,6 +26,7 @@ import { composerDraftKey, composerDrafts, underSendLock } from "../lib/composer
 import { tally, usageCounters, useShownCount } from "../lib/usageCounters.ts";
 import { onQuoted } from "../lib/chatQuote.ts";
 import { commentsWait, holdsQuoteLine, messageWithComments, replyComments, replyCommentsKey, type ReplyComment } from "../lib/replyComments.ts";
+import { replyContexts } from "../lib/replyContext.ts";
 import { ReplyCommentsChip, useReplyComments } from "./ReplyComments.tsx";
 import { paneStorageId } from "../../shared/machines.ts";
 import {
@@ -749,7 +750,7 @@ export function Composer({
     if (terminalTyped?.name === "resume" && onOpenHistory) { setMenuDismissed(true); onOpenHistory(); return true; }
     // the pick alone, unchanged: its space only closed the menu here, and OpenCode would send `/new ` as a prompt
     const picked = carried.length === 0 && text === barePick.current && /^\/\S+ $/u.test(text);
-    const message = carried.length > 0 ? messageWithComments(carried, text) : picked ? text.trimEnd() : text;
+    const message = carried.length > 0 ? messageWithComments(carried, text, (pointer) => replyContexts.holds(paneStorageId(machineId, paneId), pointer)) : picked ? text.trimEnd() : text;
     if (message.length > MAX_COMPOSER_CHARS) { setNote(t("Too long with the comments: remove a comment or shorten the message.")); return false; }
     const sentComments = carried;
     const sent = text;
@@ -757,6 +758,7 @@ export function Composer({
     let sendId: number | undefined;
     const settle = (result: boolean | string | DraftRefusal): void => {
       if (result === true) {
+        replyContexts.sent(paneStorageId(machineId, paneId), message);
         try {
           usageCounters.paneUse("chat_send", machineId);
           if (hold) tally(() => usageCounters.paneUse("composer_hold", machineId));

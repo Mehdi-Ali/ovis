@@ -4794,6 +4794,17 @@ Alert rows of the table above from the `--droplet-*` roles in `src/styles.css`.
   would pass the composer's limit is refused (Quote disabled, saying why), never cut; under a secret
   prompt, which stands in the message box's place, the pill offers Comment alone. Precedent: Antigravity's
   chat, where a selection is quoted into the input; Quote is the main action and Comment the secondary one.
+- Both name the place instead of repeating it (`src/lib/quotePointer.ts`): a selection of more than 12
+  words goes as its first and last words (`> Start now on the … tell me what's wrong.`), and one whose
+  words stand more than once in the loaded replies gets the words around it, itself marked:
+  `> if they're fine, or [[tell me what's wrong.]]`. The whole text goes instead when the agent may not
+  have the reply any more (the chat shows a compaction after it), when the words cannot be found in the
+  reply's text, and to every agent but Claude Code. A comment is decided as it is sent, so a compaction
+  after it was written counts, and so does a `/compact`, `/clear` or `/rewind` sent from the message box
+  before the chat shows what it did; a quote is text in the draft from the start and stays as it was put
+  there. Not seen: a compaction the agent starts by itself while a message waits for it, and a rewind
+  made in the terminal, until the next prompt.
+  The form and the list always show the whole selection.
 - Comment opens a small form at the same place (`360px` at most, `--radius-xl`): the quote, three lines
   at most behind a `2px` `--accent` rule, a field, Cancel and Save. Mod+Enter saves, Escape closes it
   while it is empty. Narrower than `560px` it docks along the chat's bottom edge, over the message box,
